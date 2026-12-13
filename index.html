@@ -643,7 +643,8 @@ var SE=(function(){
     src.stop(t+0.05);
   }
   /* 小気味いい単音。opts: click / attack / decay（減衰係数。大きいほど
-     余韻が短い。既定48で持続約0.14秒） */
+     余韻が短い。既定48で持続約0.14秒）/ vibratoHz・vibratoDepth
+     （周波数に対する割合）/ fallDelay・fallDur・fallRatio（後半の音程落とし） */
   function tone(freq,delay,dur,peak,opts){
     var c=ready(); if(!c) return;
     opts=opts||{};
@@ -660,12 +661,32 @@ var SE=(function(){
         /* 冒頭だけわずかに高く入ってすぐ落ち着く「ポ」の滑り */
         osc.frequency.setValueAtTime(f*1.05,t);
         osc.frequency.exponentialRampToValueAtTime(Math.max(20,f),t+Math.min(dur,0.03));
+        if(opts.fallRatio){
+          var fallStart=t+(opts.fallDelay||0);
+          osc.frequency.setValueAtTime(f,fallStart);
+          osc.frequency.exponentialRampToValueAtTime(
+            Math.max(20,f*opts.fallRatio),fallStart+(opts.fallDur||0.4));
+        }
+        var lfo=null, lfoGain=null;
+        if(opts.vibratoHz&&opts.vibratoDepth){
+          /* 倍音にも同じ割合で掛けて、音程の揺れとして聞こえるようにする */
+          lfo=c.createOscillator(); lfo.type="sine";
+          lfo.frequency.value=opts.vibratoHz;
+          lfoGain=c.createGain();
+          lfoGain.gain.setValueAtTime(0,t);
+          lfoGain.gain.linearRampToValueAtTime(f*opts.vibratoDepth,t+0.18);
+          lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+          lfo.start(t); lfo.stop(t+dur+0.05);
+        }
         var g=c.createGain();
         g.gain.setValueAtTime(0,t);
         g.gain.linearRampToValueAtTime(peak*ratio,t+attack);
         g.gain.setTargetAtTime(0,t+attack,1/(decay*decayMult));
         osc.connect(g); g.connect(master);
-        osc.onended=function(){ try{osc.disconnect();g.disconnect();}catch(e){} };
+        osc.onended=function(){
+          try{osc.disconnect();g.disconnect();}catch(e){}
+          if(lfo) try{lfo.disconnect();lfoGain.disconnect();}catch(e){}
+        };
         osc.start(t); osc.stop(t+dur+0.03);
       })(parts[i][0],parts[i][1],parts[i][2]);
     }
@@ -768,12 +789,17 @@ var SE=(function(){
       poko(203,0.15,0.14,0.20,0.026);
       poko(135,0.30,0.34,0.19,0.020,null,22);
     },
+    /* ゲームオーバー（3回失敗）: 残念な感じに392→370→349→311Hzと
+       0.34秒・0.34秒・0.42秒間隔でゆっくり下降。最後の音は長めに伸ばし、
+       強めのビブラート（6Hz・±5%）と、後半に音程が落ちるフォールを付ける */
     gameOver:function(){
       lastGameOverAt=Date.now();
-      api.mistake();
-      /* 不正解3音（最後の音は0.30秒開始）の余韻が収まってから続ける */
-      poko(371,0.58,0.16,0.12,0.020);
-      poko(294,0.74,0.38,0.12,0.018,null,20);
+      poko(392,0,0.36,0.20,0.020,0.006,9);
+      poko(370,0.34,0.36,0.20,0.020,0.006,9);
+      poko(349,0.68,0.44,0.20,0.020,0.006,8);
+      tone(311,1.10,1.35,0.21,{click:0.018,attack:0.006,decay:3,
+        vibratoHz:6,vibratoDepth:0.05,
+        fallDelay:0.55,fallDur:0.55,fallRatio:0.78});
     },
     /* 勝ち: ポコ系で540→720→907→1080Hzを110ms間隔で上昇 */
     win:function(delay){
@@ -804,7 +830,7 @@ var SE=(function(){
     result:function(res,delay,force){
       var now=Date.now();
       if(!force&&res==="win"&&now-lastClearAt<1800) return;
-      if(!force&&res==="lose"&&now-lastGameOverAt<1800) return;
+      if(!force&&res==="lose"&&now-lastGameOverAt<2600) return;
       if(res==="win") api.win(delay);
       else if(res==="lose") api.lose(delay);
       else if(res==="draw") api.draw(delay);
