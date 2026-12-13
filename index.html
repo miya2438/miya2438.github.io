@@ -537,6 +537,8 @@ function toast(msg,isHint){
    速く減衰）＋冒頭のごく短いノイズクリック。立ち上がりは約2ms、減衰係数
    48程度で持続は約0.14秒と余韻短め。すべてのSEをこの音色に統一し、
    最後の音だけ減衰を緩めて少し長めに残す。基準音は180Hz系。
+   ボタン音だけは乾いた「ピッ」: 1320Hzの短い単音（減衰速め）に
+   冒頭の乾いたノイズクリックを少し混ぜた音。
    ✕は180Hz→60ms後に260Hzを短く切る2音。なぞりは180Hzをドとして
    ドレミファソラシドレミ…とオクターブを超えて上がり続ける。 */
 var SE=(function(){
@@ -642,6 +644,22 @@ var SE=(function(){
       attack:attack!=null?attack:0.0018,
       decay:decay!=null?decay:48});
   }
+  /* ボタン音専用: 1320Hzの単音を速く減衰させる乾いた「ピッ」。
+     倍音も音程の滑りも入れず、冒頭に乾いたノイズクリックを少し混ぜる */
+  function pip(){
+    var c=ready(); if(!c) return;
+    var t=c.currentTime;
+    var osc=c.createOscillator(); osc.type="sine";
+    osc.frequency.value=1320;
+    var g=c.createGain();
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(0.09,t+0.001);
+    g.gain.setTargetAtTime(0,t+0.001,1/85);
+    osc.connect(g); g.connect(master);
+    osc.onended=function(){ try{osc.disconnect();g.disconnect();}catch(e){} };
+    osc.start(t); osc.stop(t+0.09);
+    clickNoise(c,t,1320,0.028);
+  }
   function semisOf(step){
     step=Math.max(0,Math.floor(step)||0);
     return Math.floor(step/7)*12+SCALE7[step%7];
@@ -659,8 +677,8 @@ var SE=(function(){
       }
       if(!muted){ unlock(); api.ui(); }
     },
-    /* ボタン操作の控えめな単音 */
-    ui:function(){ poko(441,0,0.09,0.06,0.014); },
+    /* ボタン操作: 乾いた「ピッ」（1320Hz単音・速い減衰＋冒頭クリック） */
+    ui:function(){ pip(); },
     /* ✕を付ける: ポコッ（180Hz→60ms後260Hzを「っ」と短く切る） */
     xMark:function(){
       poko(180,0,0.11,0.26,0.045,null,55);
@@ -2988,6 +3006,12 @@ function updateVsUI(){
   $("vsCard").classList.toggle("hidden",!show);
   $("vsSpacer").classList.toggle("hidden",!show);
   if(!show) return;
+  /* 相手から届く進捗は数値として検証してから使う（innerHTMLへ文字列を混ぜない） */
+  ["clears","boardIndex","placed","totalMistakes","mistakes","xCount","lives"].forEach(function(k){
+    var v=Number(opp[k]);
+    opp[k]=isFinite(v)?Math.min(999,Math.max(0,Math.floor(v))):0;
+  });
+  if(opp.clearMs!=null&&!isFinite(Number(opp.clearMs))) opp.clearMs=null;
   $("vsCard").classList.toggle("timed",isTimed());
   $("recordLine").textContent=recordText();
   if(isTimed()){
