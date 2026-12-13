@@ -1043,7 +1043,9 @@ function countTotalSolutions(regGrid,cap){
    - 開始時点で候補1マスの色・行・列（initSingles）は1つまで許す
    - 推理の長さ（steps・first・tier3）は上限で頭打ちにし、
      長い推理連鎖を追い求めない。採用条件側でも上限を切る
-   形の評価（境界の長さ・直線の長さ・領域の偏り）は補助的に使う */
+   - どの行・列も同色は4マスまで。1列が同色で占められて
+     「他の列のその色を消す」だけになる盤面を出さず、色を入り組ませる
+   形の評価（行列の同色占有・直線の長さ・領域の偏り）も探索に効かせる */
 var REG_INDEX={}; REGION_IDS.forEach(function(r,i){REG_INDEX[r]=i;});
 function gridToFlat(regGrid){
   var flat=new Array(SIZE*SIZE);
@@ -1060,18 +1062,29 @@ function solToFlat(sol){
   for(var r=0;r<SIZE;r++)for(var c=0;c<SIZE;c++) flat[r*SIZE+c]=sol[r][c]?1:0;
   return flat;
 }
+/* 前行の列とその左右を禁じるビットマスク（隣接不可の判定用） */
+var ADJ_COL_MASK=[];
+for(var ac0=0;ac0<SIZE;ac0++){
+  var am0=0;
+  for(var ad0=-1;ad0<=1;ad0++){
+    var acc0=ac0+ad0;
+    if(acc0>=0&&acc0<SIZE) am0|=1<<acc0;
+  }
+  ADJ_COL_MASK.push(am0);
+}
 function countSolutionsFlat(flat,cap){
   var count=0;
   function dfs(row,usedCol,usedReg,prevCol){
     if(count>=cap) return;
     if(row===SIZE){count++;return;}
     var base=row*SIZE;
-    for(var c=0;c<SIZE;c++){
-      if(usedCol&(1<<c)) continue;
-      if(prevCol>=0&&Math.abs(prevCol-c)<=1) continue;
+    var avail=(~(usedCol|(prevCol>=0?ADJ_COL_MASK[prevCol]:0)))&0xFF;
+    while(avail){
+      var bit=avail&-avail; avail^=bit;
+      var c=31-Math.clz32(bit);
       var reg=flat[base+c];
       if(usedReg&(1<<reg)) continue;
-      dfs(row+1,usedCol|(1<<c),usedReg|(1<<reg),c);
+      dfs(row+1,usedCol|bit,usedReg|(1<<reg),c);
       if(count>=cap) return;
     }
   }
@@ -1200,24 +1213,65 @@ function shapeFlat(flat){
     if(r+1<SIZE&&flat[idx+SIZE]!==reg) perim++;
     if(c+1<SIZE&&flat[idx+1]!==reg) perim++;
   }
-  var straight=0, run;
+  var straight=0, run, maxRun=1;
   for(r=0;r<SIZE;r++){run=1;for(c=1;c<=SIZE;c++){
     if(c<SIZE&&flat[r*SIZE+c]===flat[r*SIZE+c-1]) run++;
-    else{ if(run>=3) straight+=run-2; run=1; }
+    else{ if(run>=3) straight+=run-2; if(run>maxRun)maxRun=run; run=1; }
   }}
   for(c=0;c<SIZE;c++){run=1;for(r=1;r<=SIZE;r++){
     if(r<SIZE&&flat[r*SIZE+c]===flat[(r-1)*SIZE+c]) run++;
-    else{ if(run>=3) straight+=run-2; run=1; }
+    else{ if(run>=3) straight+=run-2; if(run>maxRun)maxRun=run; run=1; }
   }}
-  var confined=0, fillSum=0;
+  var confined=0, fillSum=0, spanBad=0;
   for(reg=0;reg<SIZE;reg++){
     var rows=0, cols=0, m;
     for(m=0;m<SIZE;m++){ if(rowMask[reg]&(1<<m))rows++; if(colMask[reg]&(1<<m))cols++; }
     if(rows===1||cols===1) confined++;
+    /* 4マス以上あるのに2行・2列以内に閉じこもる色は、行列の占有パターン
+       （その行列から他の色を消すだけ）になりやすいので数えておく */
+    if(sizes[reg]>=4&&(rows<=2||cols<=2)) spanBad++;
     fillSum+=sizes[reg]/((maxR[reg]-minR[reg]+1)*(maxC[reg]-minC[reg]+1));
   }
+  /* 行・列の同色占有: 1行／1列の中で同じ色が何マスを占めるか。
+     lineMaxが大きいと「その列はこの色で確定→他の列のこの色を消す」
+     という単調な手ばかりになるので、ハードでは上限を課す */
+  var lineMax=0, lineOver3=0, lineOver4=0;
+  for(r=0;r<SIZE;r++){
+    var rcnt=[0,0,0,0,0,0,0,0];
+    for(c=0;c<SIZE;c++) rcnt[flat[r*SIZE+c]]++;
+    for(var q=0;q<SIZE;q++){
+      if(rcnt[q]>lineMax) lineMax=rcnt[q];
+      if(rcnt[q]>3) lineOver3+=rcnt[q]-3;
+      if(rcnt[q]>4) lineOver4+=rcnt[q]-4;
+    }
+  }
+  for(c=0;c<SIZE;c++){
+    var ccnt=[0,0,0,0,0,0,0,0];
+    for(r=0;r<SIZE;r++) ccnt[flat[r*SIZE+c]]++;
+    for(var q2=0;q2<SIZE;q2++){
+      if(ccnt[q2]>lineMax) lineMax=ccnt[q2];
+      if(ccnt[q2]>3) lineOver3+=ccnt[q2]-3;
+      if(ccnt[q2]>4) lineOver4+=ccnt[q2]-4;
+    }
+  }
   return {sizes:sizes,min:Math.min.apply(null,sizes),max:Math.max.apply(null,sizes),
-          perim:perim,straight:straight,confined:confined,avgFill:fillSum/SIZE};
+          perim:perim,straight:straight,confined:confined,avgFill:fillSum/SIZE,
+          lineMax:lineMax,lineOver3:lineOver3,lineOver4:lineOver4,
+          maxRun:maxRun,spanBad:spanBad};
+}
+/* 形の悪さへの減点。行・列を1色が占める盤面（5マス以上）や、
+   同色の直線が長く続く盤面、2行・2列に閉じこもる色を強く避け、
+   色が入り組んだ盤面へ探索を寄せる */
+function shapePenalty(m){
+  var pen=0;
+  pen+=m.lineOver4*22;
+  pen+=Math.max(0,m.lineMax-4)*30;
+  pen+=m.lineOver3*5;
+  pen+=Math.max(0,m.maxRun-3)*9;
+  pen+=m.spanBad*12;
+  pen+=m.confined*10;
+  pen+=Math.max(0,m.max-14)*4;
+  return pen;
 }
 /* 推理の長さは頭打ちにして、ほどほどの難しさで評価が飽和するようにする。
    1マス領域だけは強く避け、2マス領域は入口として許す */
@@ -1226,8 +1280,7 @@ function logicScore(s,m){
     +Math.min(s.tier3,2)*10+Math.min(s.tier2,4)*3+s.auc*0.04;
   score-=Math.max(0,s.initSingles-1)*40;
   if(m.min<2) score-=160;
-  score-=Math.max(0,m.max-16)*4;
-  score-=m.confined*20;
+  score-=shapePenalty(m);
   score+=m.perim*0.5-m.straight*1.5-m.avgFill*10;
   m.sizes.forEach(function(v){ if(v<=1) score-=30; });
   return score;
@@ -1247,7 +1300,7 @@ function softScoreFlat(flat){
   var m=shapeFlat(flat);
   var score=-Math.log2(cnt)*55;
   if(s.valid) score+=220+logicScore(s,m);
-  else score+=s.placed*22+s.steps*2-Math.max(0,s.initSingles-1)*30;
+  else score+=s.placed*22+s.steps*2-Math.max(0,s.initSingles-1)*30-shapePenalty(m);
   return {score:score,cnt:cnt,s:s,m:m};
 }
 function connectedAfterRemovalFlat(flat,idx){
@@ -1297,8 +1350,37 @@ function flatSizes(flat){
   for(var i=0;i<SIZE*SIZE;i++) sizes[flat[i]]++;
   return sizes;
 }
-/* 境界の1マスを隣の領域へ移す手を選ぶ。小さい領域が隣のマスを奪う手を優先的に混ぜる */
+/* 境界の1マスを隣の領域へ移す手を選ぶ。小さい領域が隣のマスを奪う手を優先的に混ぜる。
+   さらに、行・列で4マス以上を占める色のマスを、占有の少ない隣の色へ
+   移す手も混ぜて、同色占有の解消を直接狙う */
 function pickBoundaryMove(flat,solFlat,sizes,smallMax,biasProb){
+  if(Math.random()<0.45){
+    var rowCnt=[], colCnt=[], rr;
+    for(rr=0;rr<SIZE;rr++){ rowCnt.push([0,0,0,0,0,0,0,0]); colCnt.push([0,0,0,0,0,0,0,0]); }
+    for(var ii=0;ii<SIZE*SIZE;ii++){
+      rowCnt[flat[ii]][Math.floor(ii/SIZE)]++;
+      colCnt[flat[ii]][ii%SIZE]++;
+    }
+    var candCells=[];
+    for(var i2=0;i2<SIZE*SIZE;i2++){
+      if(solFlat[i2]) continue;
+      var reg2=flat[i2], r2=Math.floor(i2/SIZE), c2=i2%SIZE;
+      if(rowCnt[reg2][r2]>=4||colCnt[reg2][c2]>=4) candCells.push(i2);
+    }
+    if(candCells.length){
+      for(var attempt2=0;attempt2<8;attempt2++){
+        var idx2=candCells[Math.floor(Math.random()*candCells.length)];
+        var r3=Math.floor(idx2/SIZE), c3=idx2%SIZE, opts=[];
+        var nb2=[r3>0?idx2-SIZE:-1,r3<SIZE-1?idx2+SIZE:-1,c3>0?idx2-1:-1,c3<SIZE-1?idx2+1:-1];
+        for(var d3=0;d3<4;d3++){
+          var n2=nb2[d3];
+          if(n2>=0&&flat[n2]!==flat[idx2]&&rowCnt[flat[n2]][r3]<=2&&colCnt[flat[n2]][c3]<=2)
+            opts.push(flat[n2]);
+        }
+        if(opts.length) return {idx:idx2,newReg:opts[Math.floor(Math.random()*opts.length)]};
+      }
+    }
+  }
   if(Math.random()<biasProb){
     var small=[];
     for(var reg=0;reg<SIZE;reg++) if(sizes[reg]<=smallMax) small.push(reg);
@@ -1329,6 +1411,88 @@ function pickBoundaryMove(flat,solFlat,sizes,smallMax,biasProb){
   return null;
 }
 
+/* ハード用の初期盤面。答えのマスを種に色を広げる点はふつうと同じだが、
+   広げ先の候補を全色分まとめて採点し、
+   - その行・列で既に3マス以上ある色は広げにくく（4マスで占有が進むのを防ぐ）
+   - まだその色のない行・列へ伸びる手を優遇し（色が盤面全体に入り組む）
+   - 同色に2辺以上囲まれるマスを埋める手は後回しに（塊でなく触手状に伸びる）
+   する。後段の焼きなましが直しやすい、占有の少ない盤面から始めるため */
+function generateClueRegionsHard(targetCoords,capsIn){
+  var shuffledRegs=shuffle(REGION_IDS);
+  var grid=[]; for(var i=0;i<SIZE;i++) grid.push(Array(SIZE).fill(null));
+  var isTarget=[]; for(var t=0;t<SIZE;t++) isTarget.push(Array(SIZE).fill(false));
+  var caps=shuffle(capsIn);
+  var targetCap={}, counts={}, rowCnt={}, colCnt={};
+  shuffledRegs.forEach(function(reg,idx){
+    targetCap[reg]=caps[idx]; counts[reg]=1;
+    rowCnt[reg]=Array(SIZE).fill(0); colCnt[reg]=Array(SIZE).fill(0);
+    var pos=targetCoords[idx];
+    grid[pos.r][pos.c]=reg; isTarget[pos.r][pos.c]=true;
+    rowCnt[reg][pos.r]++; colCnt[reg][pos.c]++;
+  });
+  var dirs=[[-1,0],[1,0],[0,-1],[0,1]];
+  var unassigned=SIZE*SIZE-targetCoords.length, guard=0;
+  while(unassigned>0&&guard++<3000){
+    /* 優先順位の段: 上限未満かつ行列占有4未満 → 上限未満 → 上限超過 → 残り全部。
+       上の段に候補がある間は下の段の手（占有を悪化させる手）は選ばない */
+    var tiers=[[],[],[],[]];
+    for(var ri=0;ri<shuffledRegs.length;ri++){
+      var reg=shuffledRegs[ri], seen={};
+      for(var r=0;r<SIZE;r++)for(var c=0;c<SIZE;c++){
+        if(grid[r][c]!==reg) continue;
+        for(var di=0;di<4;di++){
+          var nr=r+dirs[di][0], nc=c+dirs[di][1];
+          if(nr<0||nr>=SIZE||nc<0||nc>=SIZE||grid[nr][nc]!==null||isTarget[nr][nc]) continue;
+          var key=nr*SIZE+nc; if(seen[key]) continue; seen[key]=1;
+          var same=0;
+          for(var k=0;k<4;k++){
+            var ar=nr+dirs[k][0], ac=nc+dirs[k][1];
+            if(ar>=0&&ar<SIZE&&ac>=0&&ac<SIZE&&grid[ar][ac]===reg) same++;
+          }
+          var rc=rowCnt[reg][nr], cc=colCnt[reg][nc];
+          var score=Math.random()*1.6;
+          score-=Math.max(0,same-1)*2.0;
+          if(rc===0) score+=2.5;
+          if(cc===0) score+=2.5;
+          if(rc>=3) score-=6*(rc-2);
+          if(cc>=3) score-=6*(cc-2);
+          score+=(targetCap[reg]-counts[reg])*0.35;
+          var lineBad=(rc>=4||cc>=4)?1:0;
+          var capBad=counts[reg]>=targetCap[reg]?1:0;
+          tiers[capBad*2+lineBad].push({r:nr,c:nc,reg:reg,score:score});
+        }
+      }
+    }
+    var pool=null;
+    for(var ti=0;ti<4;ti++) if(tiers[ti].length){ pool=tiers[ti]; break; }
+    if(!pool) break;
+    pool.sort(function(a,b){return b.score-a.score;});
+    var topK=Math.min(pool.length,5);
+    var pick=pool[Math.floor(Math.random()*topK)];
+    grid[pick.r][pick.c]=pick.reg; counts[pick.reg]++;
+    rowCnt[pick.reg][pick.r]++; colCnt[pick.reg][pick.c]++;
+    unassigned--;
+  }
+  /* 万一未割り当てが残っても、割り当て済みの隣マスの色だけを写す
+     （色が離れた塊にならないようにする。ふつう用と同じ後処理） */
+  var remaining=true;
+  while(remaining){
+    remaining=false;
+    for(var r3=0;r3<SIZE;r3++)for(var c3=0;c3<SIZE;c3++){
+      if(grid[r3][c3]!==null) continue;
+      var sd=shuffle(dirs), filled=false;
+      for(var d2=0;d2<sd.length;d2++){
+        var nr2=r3+sd[d2][0], nc2=c3+sd[d2][1];
+        if(nr2>=0&&nr2<SIZE&&nc2>=0&&nc2<SIZE&&grid[nr2][nc2]!==null){
+          grid[r3][c3]=grid[nr2][nc2]; filled=true; break;
+        }
+      }
+      if(!filled) remaining=true;
+    }
+  }
+  return grid;
+}
+
 /* ふつう: 一意解かつ各色がつながった盤面が出るまで生成し直す（答えは必ず1通り） */
 function generatePuzzleNormal(){
   var last=null, lastConnected=null;
@@ -1347,27 +1511,36 @@ function generatePuzzleNormal(){
 /* ハード生成:
    ふつうより少し難しい程度を狙い、焼きなましで
    「一意解・推理で解ける・1マスだけの色領域なし（最小2マス）・
-     開始直後の確定マスは1つまで・推理の長さはほどほど」の盤面を探し、
+     開始直後の確定マスは1つまで・推理の長さはほどほど・
+     どの行・列も同色は4マスまで（1列同色で他の列のその色を消すだけの
+     パターンを作らない）」の盤面を探し、
    条件を満たした時点でそのまま採用する（さらに難しくする仕上げはしない）。
    候補が見つからない場合は探索を続け、それでも駄目なら従来方式の種から
-   同じ条件の盤面を探す。答えは常に1通りで、各色はつながっている */
-var HARD_CAP_SETS=[[2,3,5,7,9,11,13,14],[2,4,5,6,9,11,13,14],
-                   [3,3,5,7,9,11,12,14],[2,3,6,7,8,11,13,14]];
+   同じ条件の盤面を探す。答えは常に1通りで、各色はつながっている。
+   領域サイズの上限は以前より均し、巨大な色が盤面を占めないようにする */
+var HARD_CAP_SETS=[[2,4,6,7,8,10,13,14],[3,4,5,7,8,10,13,14],
+                   [2,5,6,7,8,9,13,14],[3,5,6,7,8,9,12,14]];
 /* ハードの採用帯。推理ステップの下限で「ふつうより少し難しい」を、
-   上限（steps・first・tier3）で「難しすぎない」を担保する */
+   上限（steps・first・tier3）で「難しすぎない」を担保する。
+   行・列の同色占有は4マスまでを必須条件にする */
 function hardBandOk(ev){
   return (ev.cnt==null||ev.cnt===1)&&ev.s.valid&&ev.s.initSingles<=1&&ev.m.min>=2
-    &&ev.s.steps>=10&&ev.s.steps<=18&&ev.s.first<=5&&ev.s.tier3<=4;
+    &&ev.s.steps>=10&&ev.s.steps<=18&&ev.s.first<=5&&ev.s.tier3<=4
+    &&ev.m.lineMax<=4;
 }
-/* 採用帯からの外れ具合（帯に近い候補をフォールバックとして残すため） */
+/* 採用帯からの外れ具合（帯に近い候補をフォールバックとして残すため）。
+   同色占有の超過は推理ステップのずれより重く数え、フォールバックでも
+   占有上限を満たす候補が優先して残るようにする */
 function hardBandMiss(ev){
   return Math.max(0,10-ev.s.steps)+Math.max(0,ev.s.steps-18)
     +Math.max(0,ev.s.first-5)+Math.max(0,ev.s.tier3-4)
-    +Math.max(0,ev.s.initSingles-1)*2;
+    +Math.max(0,ev.s.initSingles-1)*2
+    +Math.max(0,ev.m.lineMax-4)*12+ev.m.lineOver4*5
+    +Math.max(0,ev.m.maxRun-4)*6+ev.m.spanBad*3;
 }
 function softAnnealHard(deadline,caps,maxIter){
   var gen=generateValidRadens();
-  var flat=gridToFlat(generateClueRegions(gen.targetCoords,caps));
+  var flat=gridToFlat(generateClueRegionsHard(gen.targetCoords,caps));
   var solFlat=solToFlat(gen.sol);
   var sizes=flatSizes(flat);
   var cur=softScoreFlat(flat);
@@ -1422,13 +1595,15 @@ function seedAnnealHard(deadline){
   var seedAttempts=0;
   while(nowMs()<deadline&&seedAttempts++<4000&&(!seed||(nowMs()<seedDeadline&&seedsFound<5))){
     var gen=generateValidRadens();
-    var flat0=gridToFlat(generateClueRegions(gen.targetCoords));
+    var flat0=gridToFlat(generateClueRegionsHard(gen.targetCoords,
+      HARD_CAP_SETS[seedAttempts%HARD_CAP_SETS.length]));
     var ev0=hardScoreFlat(flat0);
     if(ev0){
       seedsFound++;
       if(hardBandOk(ev0)&&regionsConnectedFlat(flat0))
         return {flat:flat0.slice(),sol:gen.sol,ev:ev0};
-      if(ev0.m.min>=2&&regionsConnectedFlat(flat0)&&(!hardOkEv||ev0.score>hardOkEv.score)){
+      if(ev0.m.min>=2&&ev0.m.lineMax<=4&&regionsConnectedFlat(flat0)
+         &&(!hardOkEv||ev0.score>hardOkEv.score)){
         hardOk=flat0.slice(); hardOkEv=ev0; hardOkSol=gen.sol;
       }
       if(!seedEv||ev0.score>seedEv.score){seed={flat:flat0,sol:gen.sol};seedEv=ev0;}
@@ -1452,7 +1627,8 @@ function seedAnnealHard(deadline){
     if(!ev){flat[move.idx]=old;sinceBest++;continue;}
     if(hardBandOk(ev)&&regionsConnectedFlat(flat))
       return {flat:flat.slice(),sol:seed.sol,ev:ev};
-    if(ev.m.min>=2&&regionsConnectedFlat(flat)&&(!hardOkEv||ev.score>hardOkEv.score)){
+    if(ev.m.min>=2&&ev.m.lineMax<=4&&regionsConnectedFlat(flat)
+       &&(!hardOkEv||ev.score>hardOkEv.score)){
       hardOk=flat.slice(); hardOkEv=ev; hardOkSol=seed.sol;
     }
     var frac=Math.max(0,(deadline-nowMs())/span);
@@ -1471,7 +1647,11 @@ function generatePuzzleHard(budgetMs){
   var budget=budgetMs||1500;
   var start=nowMs(), deadline=start+budget;
   var found=null, attempt=0;
+  /* nearMissは同色占有上限（行・列とも4マスまで）を満たす候補だけを残す。
+     上限を超える候補はanyMissに分けて最後の受け皿にし、占有の大きい
+     盤面がフォールバックで紛れ込まないようにする */
   var nearMiss=null, nearMissSol=null, nearMissScore=Infinity;
+  var anyMiss=null, anyMissSol=null, anyMissScore=Infinity;
   function exploreUntil(limit){
     var tries=0;
     while(!found&&nowMs()<limit&&tries++<12){
@@ -1481,8 +1661,12 @@ function generatePuzzleHard(budgetMs){
       var res=softAnnealHard(nowMs()+slice,HARD_CAP_SETS[(attempt-1)%HARD_CAP_SETS.length],
                              Math.floor(slice*14));
       if(res.eligible) found={sol:res.sol,regGrid:flatToGrid(res.eligible)};
-      else if(res.fallback&&res.fallbackMiss<nearMissScore){
-        nearMiss=res.fallback; nearMissSol=res.sol; nearMissScore=res.fallbackMiss;
+      else if(res.fallback&&res.fallbackEv.m.lineMax<=4){
+        if(res.fallbackMiss<nearMissScore){
+          nearMiss=res.fallback; nearMissSol=res.sol; nearMissScore=res.fallbackMiss;
+        }
+      }else if(res.fallback&&res.fallbackMiss<anyMissScore){
+        anyMiss=res.fallback; anyMissSol=res.sol; anyMissScore=res.fallbackMiss;
       }
     }
   }
@@ -1491,19 +1675,25 @@ function generatePuzzleHard(budgetMs){
   /* 条件を満たす候補がまだ無い間は、少しだけ時間を延ばして探索を続ける */
   exploreUntil(deadline+Math.min(2500,budget*1.5));
   if(found) return found;
-  /* 近い候補すら無いときは、1マス色の盤面を出さないため探索をさらに延ばす */
-  if(!nearMiss) exploreUntil(deadline+Math.min(5000,budget*3));
+  /* 占有上限を満たす近い候補があればそれを使う
+     （一意解・推理可・最小2マス・連結・占有上限は満たす） */
+  if(nearMiss) return {sol:nearMissSol,regGrid:flatToGrid(nearMiss)};
+  /* 占有上限を満たす候補がまだ無いときは、占有の大きい盤面を出す前に
+     探索をさらに延ばす */
+  exploreUntil(deadline+Math.min(5000,budget*3));
   if(found) return found;
-  /* 帯に一番近かった候補（一意解・推理可・最小2マス・連結は満たす）を使う */
   if(nearMiss) return {sol:nearMissSol,regGrid:flatToGrid(nearMiss)};
   var fb=seedAnnealHard(nowMs()+900);
-  if(fb&&fb.ev&&fb.ev.m.min>=2&&countSolutionsFlat(fb.flat,2)===1&&regionsConnectedFlat(fb.flat))
+  if(fb&&fb.ev&&fb.ev.m.min>=2&&fb.ev.m.lineMax<=4
+     &&countSolutionsFlat(fb.flat,2)===1&&regionsConnectedFlat(fb.flat))
     return {sol:fb.sol,regGrid:flatToGrid(fb.flat)};
-  /* 最終手段でも1マス色は出さない: 最小領域2マス以上のふつう盤面を探す */
+  if(anyMiss) return {sol:anyMissSol,regGrid:flatToGrid(anyMiss)};
+  /* 最終手段でも1マス色と占有の大きい盤面は出さないよう探す */
   var last=null, giveUpAt=start+budget+9000;
   for(var retry=0;retry<16&&nowMs()<giveUpAt;retry++){
     last=generatePuzzleNormal();
-    if(shapeFlat(gridToFlat(last.regGrid)).min>=2) return last;
+    var lastShape=shapeFlat(gridToFlat(last.regGrid));
+    if(lastShape.min>=2&&lastShape.lineMax<=4) return last;
   }
   return last||generatePuzzleNormal();
 }
@@ -3391,7 +3581,7 @@ function refreshLobbySelection(){
   $("diffNormalBtn").classList.toggle("selected",lobbyDifficulty==="normal");
   $("diffHardBtn").classList.toggle("selected",lobbyDifficulty==="hard");
   $("diffDesc").textContent=lobbyDifficulty==="hard"
-    ?"1マスだけの色がなく、ふつうより少し推理がいる盤面。答えは1通りだけ"
+    ?"1マスだけの色がなく、色が入り組んだ盤面。ふつうより少し推理がいるよ。答えは1通りだけ"
     :"いつもの盤面。答えは1通りだけ";
 }
 $("modeHintBtn").addEventListener("click",function(){lobbyMode="hint";refreshLobbySelection();});
