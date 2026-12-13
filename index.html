@@ -699,17 +699,16 @@ var SE=(function(){
         poko(notes[i],i*0.08,last?0.55:0.16,(last?0.18:0.16)*s,last?0.020:0.024);
       }
     },
-    /* クリア: ドミソドの小さなファンファーレ */
+    /* クリア: ポコ系で320→403→480→640→806→960→1280Hzを90ms間隔で上昇。
+       最後の音だけ余韻長め（タイムアタック中は少し短め） */
     clear:function(short){
       lastClearAt=Date.now();
-      var notes=[523.25,659.25,783.99,1046.5];
-      var step=short?0.085:0.11;
+      var notes=[320,403,480,640,806,960,1280];
       for(var i=0;i<notes.length;i++){
-        chime(notes[i],i*step,i===notes.length-1?0.75:0.34,0.15);
+        var last=i===notes.length-1;
+        poko(notes[i],i*0.09,last?(short?0.45:0.75):0.15,
+          last?0.18:0.16,last?0.020:0.024);
       }
-      var last=(notes.length-1)*step;
-      chime(659.25,last,0.6,0.05);
-      chime(783.99,last,0.6,0.04);
     },
     /* ミス（不正解）: ゆっくり下降するポコ3音（240Hz→180Hz→120Hz、160ms間隔）。
        ✕の「ポコッ」（160Hz→70ms後230Hzを短く切る上昇2音）とは
@@ -726,18 +725,25 @@ var SE=(function(){
       chime(329.63,0.66,0.28,0.115);
       chime(261.63,0.85,0.55,0.115);
     },
+    /* 勝ち: ポコ系で480→640→806→960Hzを120ms間隔で上昇 */
     win:function(delay){
       delay=delay||0;
-      var notes=[659.25,783.99,1046.5,1318.51];
+      var notes=[480,640,806,960];
       for(var i=0;i<notes.length;i++){
-        chime(notes[i],delay+i*0.11,i===notes.length-1?0.65:0.32,0.14);
+        var last=i===notes.length-1;
+        poko(notes[i],delay+i*0.12,last?0.60:0.18,
+          last?0.18:0.16,last?0.020:0.024);
       }
     },
+    /* 負け: ポコ系で320→269→240→160Hzを160ms間隔で下降 */
     lose:function(delay){
       delay=delay||0;
-      chime(392,delay,0.30,0.125);
-      chime(329.63,delay+0.17,0.30,0.125);
-      chime(261.63,delay+0.34,0.58,0.125);
+      var notes=[320,269,240,160];
+      for(var i=0;i<notes.length;i++){
+        var last=i===notes.length-1;
+        poko(notes[i],delay+i*0.16,last?0.65:0.22,
+          last?0.17:0.16,last?0.018:0.022);
+      }
     },
     draw:function(delay){
       delay=delay||0;
@@ -753,18 +759,18 @@ var SE=(function(){
       else if(res==="lose") api.lose(delay);
       else if(res==="draw") api.draw(delay);
     },
-    count:function(){ poko(523.25,0,0.13,0.11,0.012); },
-    go:function(){
-      chime(783.99,0,0.28,0.14);
-      chime(1046.5,0.07,0.45,0.13);
-    },
+    /* カウントダウン: 440Hzを0.5秒間隔で3回（呼び側の表示切替と同期）、
+       最後に880Hz */
+    count:function(){ poko(440,0,0.16,0.14,0.016); },
+    go:function(){ poko(880,0,0.50,0.17,0.020); },
     timeUp:function(){
       chime(880,0,0.20,0.13);
       chime(659.25,0.17,0.42,0.12);
     },
+    /* ヒント受信: ポコ系で640→960Hzの2音 */
     hintReceive:function(){
-      chime(659.25,0,0.24,0.09);
-      chime(880,0.08,0.34,0.085);
+      poko(640,0,0.16,0.13,0.020);
+      poko(960,0.08,0.40,0.13,0.018);
     },
     message:function(){
       chime(587.33,0,0.20,0.075);
@@ -1938,15 +1944,20 @@ function scheduleRaceStart(startAtHost,puzzleId){
   var startAtLocal = app.isHost ? startAtHost : startAtHost - app.clockOffset;
   game.startAtLocal=startAtLocal;
   game.locked=true;
-  $("lockedOverlay").classList.remove("active");
+  $("countOverlay").classList.remove("active");
   var lastShown=null;
   (function tick(){
     if(puzzleId!==game.puzzleId) return;
     var remain=startAtLocal-nowMs();
-    if(remain>0){
-      var n=Math.ceil(remain/1000);
+    if(remain>1500){
+      /* カウントダウン（0.5秒間隔×3回）はスタート直前の1.5秒だけ。
+         それまでは「まもなくスタート」の表示で待つ */
+      requestAnimationFrame(tick);
+    }else if(remain>0){
+      var n=Math.ceil(remain/500);
       if(n!==lastShown){
         lastShown=n;
+        $("lockedOverlay").classList.remove("active");
         $("countOverlay").classList.add("active");
         var el=$("countNum"); el.textContent=n;
         el.style.animation="none"; void el.offsetWidth; el.style.animation="";
@@ -1958,6 +1969,7 @@ function scheduleRaceStart(startAtHost,puzzleId){
       var el2=$("countNum"); el2.textContent="GO!";
       el2.style.animation="none"; void el2.offsetWidth; el2.style.animation="";
       SE.go();
+      $("lockedOverlay").classList.remove("active");
       $("board").classList.remove("blurred");
       game.locked=false;
       setBanner("スタート！先に8人見つけた方の勝ち");
@@ -2051,16 +2063,20 @@ function scheduleTimedStart(startAtHost,sessionId){
   game.startAtLocal=startAtLocal;
   timed.endAtLocal=startAtLocal+TIMED_MS;
   game.locked=true;
-  $("lockedOverlay").classList.remove("active");
+  $("countOverlay").classList.remove("active");
   setBanner("3分タイムアタック！制限時間内に何面クリアできるか勝負。クリアしたら即次の面へ");
   var lastShown=null;
   (function tick(){
     if(sessionId!==timed.sessionId||timed.finished) return;
     var remain=startAtLocal-nowMs();
-    if(remain>0){
-      var n=Math.ceil(remain/1000);
+    if(remain>1500){
+      /* カウントダウン（0.5秒間隔×3回）はスタート直前の1.5秒だけ */
+      requestAnimationFrame(tick);
+    }else if(remain>0){
+      var n=Math.ceil(remain/500);
       if(n!==lastShown){
         lastShown=n;
+        $("lockedOverlay").classList.remove("active");
         $("countOverlay").classList.add("active");
         var el=$("countNum"); el.textContent=n;
         el.style.animation="none"; void el.offsetWidth; el.style.animation="";
@@ -2072,6 +2088,7 @@ function scheduleTimedStart(startAtHost,sessionId){
       var el2=$("countNum"); el2.textContent="GO!";
       el2.style.animation="none"; void el2.offsetWidth; el2.style.animation="";
       SE.go();
+      $("lockedOverlay").classList.remove("active");
       $("board").classList.remove("blurred");
       timed.active=true;
       game.locked=false;
