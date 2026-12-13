@@ -3221,12 +3221,9 @@ function handleTap(r,c){
 }
 function toggleRadenAt(r,c){
   if(!canPlay()) return;
-  if(game.stateGrid[r][c]===1){
-    game.stateGrid[r][c]=0;
-    SE.erase();
-    afterLocalChange();
-    return;
-  }
+  /* 確定したらでんはダブルタップでも消せない（誤操作で消えるのを防ぐ。
+     シングルタップ・なぞりの除外でも消えないのと揃える） */
+  if(game.stateGrid[r][c]===1) return;
   var found=false;
   if(game.solutionGrid[r][c]){
     found=true;
