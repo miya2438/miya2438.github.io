@@ -27,12 +27,20 @@
   .hidden{display:none!important}
 
   /* header */
-  .header-bar{display:flex;align-items:center;justify-content:space-between;padding:2px}
+  .header-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:2px}
+  .header-bar>:first-child{justify-self:start}
+  .header-actions{display:flex;gap:8px;justify-self:end}
+  .circle-btn[aria-pressed="true"]{background:#f3e7dc;color:var(--sub)}
   .circle-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:#fff;color:var(--text);
     display:flex;align-items:center;justify-content:center;font-size:1.05rem;font-weight:700;cursor:pointer;
     box-shadow:0 2px 6px rgba(90,55,40,.06)}
   .circle-btn:active{transform:scale(.95)}
   .header-title{font-size:1.12rem;font-weight:800;letter-spacing:.04em;text-align:center}
+  @media (max-width:380px){
+    .circle-btn{width:36px;height:36px;font-size:.95rem}
+    .header-actions{gap:6px}
+    .header-title{font-size:.98rem;white-space:nowrap}
+  }
 
   /* lobby */
   .lobby-hero{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0 2px;text-align:center}
@@ -300,7 +308,11 @@
     <div>
       <div class="header-title">らでんを探せ 2人用</div>
     </div>
-    <button class="circle-btn" id="menuBtn" title="メニュー">⚙</button>
+    <div class="header-actions">
+      <button class="circle-btn" id="muteBtn" type="button" data-se-skip="1"
+              title="音を消す" aria-label="音を消す" aria-pressed="false">🔊</button>
+      <button class="circle-btn" id="menuBtn" title="メニュー">⚙</button>
+    </div>
   </header>
 
   <!-- ===== ロビー ===== -->
@@ -413,7 +425,7 @@
         <button type="button" class="hint-kind-btn" data-kind="col">↕ 列まるごと</button>
         <button type="button" class="hint-kind-btn" data-kind="region">🎨 色まるごと</button>
       </div>
-      <button type="button" class="hint-cancel-btn" id="hintCancelBtn" disabled>↩ 直前のヒントを取り消す</button>
+      <button type="button" class="hint-cancel-btn" id="hintCancelBtn" data-se-skip="1" disabled>↩ 直前のヒントを取り消す</button>
     </div>
     <div style="height:10px" id="hintKindSpacer"></div>
 
@@ -519,6 +531,279 @@ function toast(msg,isHint){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(function(){el.className="toast";},3400);
 }
+
+/* ================= SE（WebAudio合成・外部音声ファイルなし） =================
+   音色の核は「ポコ」: 正弦波＋弱い2倍音（0.22）＋ごく短いノイズクリック。
+   ✕は160Hz→70ms後に230Hzを短く切る2音。なぞりは160Hzをドとして
+   ドレミファソラシドレミ…とオクターブを超えて上がり続ける。 */
+var SE=(function(){
+  var SCALE7=[0,2,4,5,7,9,11];            /* 長音階（半音数） */
+  var ctx=null, master=null, noiseBuf=null;
+  var muted=false;
+  try{ muted=window.localStorage.getItem("raden-se-muted")==="1"; }catch(e){}
+  var lastClearAt=0, lastGameOverAt=0;
+
+  function updateMuteBtn(){
+    var btn=$("muteBtn");
+    if(!btn) return;
+    btn.textContent=muted?"🔇":"🔊";
+    btn.title=muted?"音を出す":"音を消す";
+    btn.setAttribute("aria-label",muted?"音を出す":"音を消す");
+    btn.setAttribute("aria-pressed",muted?"true":"false");
+  }
+  function ensureCtx(){
+    if(ctx) return ctx;
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC) return null;
+    try{ ctx=new AC(); }catch(e){ return null; }
+    master=ctx.createGain();
+    master.gain.value=muted?0:0.9;
+    var comp=null;
+    try{
+      comp=ctx.createDynamicsCompressor();
+      comp.threshold.value=-18; comp.knee.value=18;
+      comp.ratio.value=4; comp.attack.value=0.003; comp.release.value=0.18;
+    }catch(e){}
+    if(comp){ master.connect(comp); comp.connect(ctx.destination); }
+    else master.connect(ctx.destination);
+    var len=Math.floor(ctx.sampleRate*0.5);
+    noiseBuf=ctx.createBuffer(1,len,ctx.sampleRate);
+    var data=noiseBuf.getChannelData(0);
+    for(var i=0;i<len;i++) data[i]=Math.random()*2-1;
+    return ctx;
+  }
+  /* iOS Safari対策: ユーザー操作の中で生成・再開する */
+  function unlock(){
+    if(muted) return null;
+    var c=ensureCtx();
+    if(c&&c.state!=="running"){
+      try{ var p=c.resume(); if(p&&p.catch) p.catch(function(){}); }catch(e){}
+    }
+    return c;
+  }
+  function ready(){
+    if(muted) return null;
+    var c=ensureCtx();
+    if(!c) return null;
+    if(c.state!=="running"){
+      try{ var p=c.resume(); if(p&&p.catch) p.catch(function(){}); }catch(e){}
+    }
+    return c;
+  }
+  function clickNoise(c,t,freq,peak){
+    if(!peak||!noiseBuf) return;
+    var src=c.createBufferSource(); src.buffer=noiseBuf;
+    var bp=c.createBiquadFilter(); bp.type="bandpass";
+    bp.frequency.value=Math.min(2400,Math.max(700,freq*4));
+    bp.Q.value=0.9;
+    var g=c.createGain();
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(peak,t+0.0015);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.016);
+    src.connect(bp); bp.connect(g); g.connect(master);
+    src.onended=function(){ try{src.disconnect();bp.disconnect();g.disconnect();}catch(e){} };
+    src.start(t,Math.random()*0.35,0.05);
+    src.stop(t+0.06);
+  }
+  /* 丸い単音。opts: harmonics[[倍率,比率]…] / click / attack /
+     pitchStart・pitchEnd（周波数への倍率の滑り） */
+  function tone(freq,delay,dur,peak,opts){
+    var c=ready(); if(!c) return;
+    opts=opts||{};
+    var t=c.currentTime+(delay||0);
+    var attack=opts.attack!=null?opts.attack:0.005;
+    var harmonics=opts.harmonics||[[2,0.22]];
+    var parts=[[1,1]].concat(harmonics);
+    for(var i=0;i<parts.length;i++){
+      (function(mult,ratio){
+        var osc=c.createOscillator(); osc.type="sine";
+        var f=freq*mult;
+        var ps=opts.pitchStart!=null?opts.pitchStart:1.04;
+        var pe=opts.pitchEnd!=null?opts.pitchEnd:1;
+        osc.frequency.setValueAtTime(f*ps,t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20,f*pe),t+Math.min(dur,0.09));
+        var g=c.createGain();
+        var p=peak*ratio;
+        var d=mult===1?dur:dur*0.62;
+        g.gain.setValueAtTime(0,t);
+        g.gain.linearRampToValueAtTime(p,t+attack);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+        osc.connect(g); g.connect(master);
+        osc.onended=function(){ try{osc.disconnect();g.disconnect();}catch(e){} };
+        osc.start(t); osc.stop(t+d+0.05);
+      })(parts[i][0],parts[i][1]);
+    }
+    clickNoise(c,t,freq,opts.click||0);
+  }
+  function poko(freq,delay,dur,peak,clickGain,attack){
+    tone(freq,delay,dur,peak,{harmonics:[[2,0.22]],click:clickGain||0,
+      attack:attack!=null?attack:0.005});
+  }
+  function chime(freq,delay,dur,peak){
+    tone(freq,delay,dur,peak,{harmonics:[[2,0.28],[3,0.07]],click:0,
+      attack:0.008,pitchStart:1,pitchEnd:1});
+  }
+  function semisOf(step){
+    step=Math.max(0,Math.floor(step)||0);
+    return Math.floor(step/7)*12+SCALE7[step%7];
+  }
+
+  var api={
+    unlock:unlock,
+    isMuted:function(){ return muted; },
+    setMuted:function(m){
+      muted=!!m;
+      try{ window.localStorage.setItem("raden-se-muted",muted?"1":"0"); }catch(e){}
+      updateMuteBtn();
+      if(ctx&&master){
+        try{ master.gain.setTargetAtTime(muted?0:0.9,ctx.currentTime,0.015); }catch(e){}
+      }
+      if(!muted){ unlock(); api.ui(); }
+    },
+    /* ボタン操作の控えめな単音 */
+    ui:function(){ poko(392,0,0.075,0.055,0.010); },
+    /* ✕を付ける: ポコッ（160Hz→70ms後230Hzを「っ」と短く切る） */
+    xMark:function(){
+      poko(160,0,0.14,0.24,0.035);
+      poko(230,0.07,0.048,0.15,0.020,0.003);
+    },
+    /* なぞり: 160Hz=ドから長音階で上がり続ける（離すと呼び側でリセット） */
+    dragNote:function(step,gainScale){
+      var semis=semisOf(step);
+      var freq=Math.min(4500,160*Math.pow(2,semis/12));
+      var taper=semis<=12?1:Math.max(0.28,Math.pow(2,-(semis-12)/24));
+      var dur=Math.max(0.09,0.16-semis*0.0012);
+      poko(freq,0,dur,0.17*taper*(gainScale||1),0.024*taper);
+    },
+    /* ✕を消すなぞり: 逆に下がっていく柔らかい単音 */
+    eraseNote:function(step){
+      var semis=semisOf(step);
+      var freq=Math.max(85,320*Math.pow(2,-semis/12));
+      poko(freq,0,0.11,0.085,0.012);
+    },
+    erase:function(){
+      poko(230,0,0.09,0.10,0.014);
+      poko(172,0.06,0.085,0.085,0.010);
+    },
+    back:function(){
+      poko(392,0,0.09,0.08,0.010);
+      poko(294,0.07,0.12,0.075,0.008);
+    },
+    /* らでん発見: ポコ系でドミソド（320→403→480→640Hz、80ms間隔、
+       最後の音だけ余韻長め） */
+    found:function(gainScale){
+      var s=gainScale||1;
+      var notes=[320,403,480,640];
+      for(var i=0;i<notes.length;i++){
+        var last=i===notes.length-1;
+        poko(notes[i],i*0.08,last?0.55:0.16,(last?0.18:0.16)*s,last?0.020:0.024);
+      }
+    },
+    /* クリア: ドミソドの小さなファンファーレ */
+    clear:function(short){
+      lastClearAt=Date.now();
+      var notes=[523.25,659.25,783.99,1046.5];
+      var step=short?0.085:0.11;
+      for(var i=0;i<notes.length;i++){
+        chime(notes[i],i*step,i===notes.length-1?0.75:0.34,0.15);
+      }
+      var last=(notes.length-1)*step;
+      chime(659.25,last,0.6,0.05);
+      chime(783.99,last,0.6,0.04);
+    },
+    /* ミス: 低く丸い音 */
+    mistake:function(){
+      tone(196,0,0.34,0.21,{harmonics:[[2,0.16]],click:0.014,
+        attack:0.006,pitchStart:1.02,pitchEnd:0.90});
+    },
+    gameOver:function(){
+      lastGameOverAt=Date.now();
+      api.mistake();
+      chime(329.63,0.26,0.28,0.115);
+      chime(261.63,0.45,0.55,0.115);
+    },
+    win:function(delay){
+      delay=delay||0;
+      var notes=[659.25,783.99,1046.5,1318.51];
+      for(var i=0;i<notes.length;i++){
+        chime(notes[i],delay+i*0.11,i===notes.length-1?0.65:0.32,0.14);
+      }
+    },
+    lose:function(delay){
+      delay=delay||0;
+      chime(392,delay,0.30,0.125);
+      chime(329.63,delay+0.17,0.30,0.125);
+      chime(261.63,delay+0.34,0.58,0.125);
+    },
+    draw:function(delay){
+      delay=delay||0;
+      chime(440,delay,0.26,0.11);
+      chime(523.25,delay+0.14,0.42,0.11);
+    },
+    /* 勝敗。クリア／ゲームオーバーの音と重なる直後の確定では二重に鳴らさない */
+    result:function(res,delay,force){
+      var now=Date.now();
+      if(!force&&res==="win"&&now-lastClearAt<1800) return;
+      if(!force&&res==="lose"&&now-lastGameOverAt<1800) return;
+      if(res==="win") api.win(delay);
+      else if(res==="lose") api.lose(delay);
+      else if(res==="draw") api.draw(delay);
+    },
+    count:function(){ poko(523.25,0,0.13,0.11,0.012); },
+    go:function(){
+      chime(783.99,0,0.28,0.14);
+      chime(1046.5,0.07,0.45,0.13);
+    },
+    timeUp:function(){
+      chime(880,0,0.20,0.13);
+      chime(659.25,0.17,0.42,0.12);
+    },
+    hintReceive:function(){
+      chime(659.25,0,0.24,0.09);
+      chime(880,0.08,0.34,0.085);
+    },
+    message:function(){
+      chime(587.33,0,0.20,0.075);
+      chime(783.99,0.07,0.28,0.07);
+    },
+    request:function(){
+      chime(880,0,0.14,0.10);
+      chime(880,0.16,0.14,0.10);
+      chime(1174.66,0.32,0.30,0.09);
+    },
+    stamp:function(){
+      poko(196,0,0.13,0.18,0.05);
+      chime(659.25,0.055,0.30,0.09);
+      chime(880,0.11,0.36,0.06);
+    },
+    connect:function(){
+      chime(523.25,0,0.24,0.09);
+      chime(783.99,0.09,0.36,0.09);
+    },
+    disconnect:function(){
+      poko(329.63,0,0.16,0.09,0.010);
+      poko(261.63,0.13,0.24,0.085,0.008);
+    },
+    notify:function(){
+      chime(783.99,0,0.20,0.09);
+      chime(1046.5,0.10,0.30,0.085);
+    }
+  };
+
+  updateMuteBtn();
+  var muteBtn=$("muteBtn");
+  if(muteBtn) muteBtn.addEventListener("click",function(){ api.setMuted(!muted); });
+  /* 最初のユーザー操作でAudioContextを起こす（iOS Safari対応） */
+  document.addEventListener("pointerdown",function(){ unlock(); },true);
+  document.addEventListener("keydown",function(){ unlock(); },true);
+  /* ボタン操作音（専用の音があるボタンは data-se-skip で除外） */
+  document.addEventListener("click",function(e){
+    var btn=e.target&&e.target.closest?e.target.closest("button"):null;
+    if(!btn||btn.disabled||btn.getAttribute("data-se-skip")) return;
+    api.ui();
+  });
+  return api;
+})();
 
 /* ================= 盤面生成（元ゲームのアルゴリズム） ================= */
 function shuffle(arr){
@@ -1281,6 +1566,7 @@ function connectMqtt(code, onReady){
 
 function onTransportLost(){
   if(!app.connected) return;
+  SE.disconnect();
   app.connected=false;
   resetSpectate();
   updateConnUI();
@@ -1391,6 +1677,7 @@ function joinRoom(code){
   });
 }
 function joinFailed(msg){
+  SE.disconnect();
   teardownNet();
   showLobby();
   var e=$("lobbyError"); e.textContent=msg; e.classList.remove("hidden");
@@ -1462,6 +1749,7 @@ function handleNetMessage(msg,via){
       if(!(hr>=0&&hr<SIZE&&hc>=0&&hc<SIZE)) break;
       if(msg.kind==="region"&&REGION_IDS.indexOf(msg.region)<0) break;
       applyHintCells(msg.kind,hintCellsFor(msg.kind,hr,hc,msg.region));
+      SE.hintReceive();
       toast(hintKindLabel(msg.kind)+"（相手からのヒント）",true);
       break;
     }
@@ -1470,6 +1758,7 @@ function handleNetMessage(msg,via){
       var cells=validHintCells(msg.cells);
       if(!cells) break;
       applyHintCells(msg.kind,cells);
+      SE.hintReceive();
       toast(hintKindLabel(msg.kind)+" "+cells.length+"マス（相手からのヒント）",true);
       break;
     }
@@ -1486,22 +1775,26 @@ function handleNetMessage(msg,via){
         delete hintMarks[msg.r+","+msg.c];
         renderBoard();
       }
+      SE.back();
       toast("ヒントが取り消されたよ",true);
       break;
     }
     case "stamp":
-      if(STAMPS.indexOf(msg.text)>=0) showStampPop(msg.text,"相手から");
+      if(STAMPS.indexOf(msg.text)>=0){ SE.stamp(); showStampPop(msg.text,"相手から"); }
       break;
     case "timedQueue":
       if(app.mode==="race") applyTimedQueue(msg);
       break;
     case "hintMsg":
+      SE.message();
       toast("💡 "+String(msg.text||"").slice(0,80),true);
       break;
     case "solverMsg":
+      SE.message();
       toast("🧩 "+String(msg.text||"").slice(0,80),true);
       break;
     case "hintRequest":
+      SE.request();
       toast("🙏 相手がヒントを求めているよ！",true);
       flashHintTools();
       break;
@@ -1523,6 +1816,7 @@ function handleNetMessage(msg,via){
            ["win","lose","draw"].indexOf(msg.finalResult)>=0){
           game.result=msg.finalResult;
           game.locked=true;
+          SE.result(game.result);
           recordMatch("single-"+game.puzzleId,game.result);
           updateGameUI();
         }else{
@@ -1557,6 +1851,7 @@ function hintKindLabel(kind){
 }
 
 function onConnected(){
+  SE.connect();
   showGame();
   updateConnUI();
   if(app.isHost){
@@ -1651,12 +1946,14 @@ function scheduleRaceStart(startAtHost,puzzleId){
         $("countOverlay").classList.add("active");
         var el=$("countNum"); el.textContent=n;
         el.style.animation="none"; void el.offsetWidth; el.style.animation="";
+        SE.count();
       }
       requestAnimationFrame(tick);
     }else{
       $("countOverlay").classList.add("active");
       var el2=$("countNum"); el2.textContent="GO!";
       el2.style.animation="none"; void el2.offsetWidth; el2.style.animation="";
+      SE.go();
       $("board").classList.remove("blurred");
       game.locked=false;
       setBanner("スタート！先に8人見つけた方の勝ち");
@@ -1763,12 +2060,14 @@ function scheduleTimedStart(startAtHost,sessionId){
         $("countOverlay").classList.add("active");
         var el=$("countNum"); el.textContent=n;
         el.style.animation="none"; void el.offsetWidth; el.style.animation="";
+        SE.count();
       }
       requestAnimationFrame(tick);
     }else{
       $("countOverlay").classList.add("active");
       var el2=$("countNum"); el2.textContent="GO!";
       el2.style.animation="none"; void el2.offsetWidth; el2.style.animation="";
+      SE.go();
       $("board").classList.remove("blurred");
       timed.active=true;
       game.locked=false;
@@ -1806,6 +2105,7 @@ function finishTimed(){
   timed.finished=true;
   timed.active=false;
   game.locked=true;
+  SE.timeUp();
   clearTimeout(timed.nextTimer);
   $("countOverlay").classList.add("active");
   var el=$("countNum"); el.textContent="終了！";
@@ -1834,6 +2134,7 @@ function decideTimed(){
   else result="draw";
   timed.result=result;
   game.result=result;
+  SE.result(result,0.55,true);
   recordMatch("timed-"+timed.sessionId,result);
   updateGameUI();
   showEndBanner();
@@ -1850,10 +2151,14 @@ function sendMirrorState(){
 }
 function applyMirrorState(msg){
   if(msg.puzzleId!==game.puzzleId||!game.stateGrid) return;
+  var prevCleared=game.cleared, prevGameOver=game.gameOver, prevPlaced=placedCount();
   for(var r=0;r<SIZE;r++)for(var c=0;c<SIZE;c++){
     game.stateGrid[r][c]=Number(msg.cells[r*SIZE+c])||0;
   }
   game.lives=msg.lives; game.gameOver=!!msg.gameOver; game.cleared=!!msg.cleared;
+  if(game.cleared&&!prevCleared) SE.clear(false);
+  else if(game.gameOver&&!prevGameOver) SE.gameOver();
+  else if(placedCount()>prevPlaced) SE.found(0.55);
   game.lastMistake=msg.lastMistake||null;
   updateGameUI();
   if(game.cleared){
@@ -1965,7 +2270,7 @@ function startWatched(durationMs){
   },durationMs+800);
   updateSpectateBars();
   updateVsUI();
-  if(first) toast("👀 相手があなたの盤面を観戦中！");
+  if(first){ SE.notify(); toast("👀 相手があなたの盤面を観戦中！"); }
   sendSpectateState();
 }
 function sendSpectateState(){
@@ -2026,6 +2331,7 @@ function finalizeRaceResult(notifyOpp){
   var result=computeRaceResult();
   if(!result) return;
   game.result=result;
+  SE.result(result);
   recordMatch("single-"+game.puzzleId,result);
   var wasWatching=spectate.watching;
   clearTimeout(spectate.timer); clearTimeout(spectate.endingTimer);
@@ -2194,6 +2500,7 @@ function validHintCells(cells){
 var pointerDownPos=null, pointerDownCell=null, isDragging=false, movedBeyond=false;
 var lastTouchCell=null;
 var dragTarget=2, draggedCells={}, pendingTapTimer=null, pendingTapCell=null;
+var dragSoundStep=0;   /* なぞり音の音階位置（指を離すとリセット） */
 var lastTapTime=0, lastTapKey="", lastCursorSent=0;
 var hintDrag=null;           // ヒント役のなぞり指定中 {kind,cells,list}
 
@@ -2230,6 +2537,7 @@ function addHintDragCell(r,c){
   if(hintDrag.cells[key]) return;
   hintDrag.cells[key]=true;
   hintDrag.list.push([r,c]);
+  SE.dragNote(hintDrag.list.length-1,0.85);
   /* なぞっている間、自分の画面でもプレビュー表示 */
   hintMarks[key]={kind:hintDrag.kind,until:nowMs()+6000};
   renderBoard();
@@ -2247,6 +2555,12 @@ function setHintRangePreview(r,c){
   hintDrag.cells=next;
   hintDrag.list=cells;
   hintDrag.anchorR=r; hintDrag.anchorC=c; hintDrag.region=region;
+  var rangeKey=cells.map(function(cell){return cell[0]+","+cell[1];}).join(";");
+  if(rangeKey!==hintDrag.lastRangeKey){
+    hintDrag.lastRangeKey=rangeKey;
+    SE.dragNote(hintDrag.soundStep||0,0.85);
+    hintDrag.soundStep=(hintDrag.soundStep||0)+1;
+  }
   var until=nowMs()+6000;
   cells.forEach(function(cell){
     hintMarks[cell[0]+","+cell[1]]={kind:hintDrag.kind,until:until};
@@ -2314,8 +2628,9 @@ function startBoardInput(x,y){
      （指を離した時点でまとめて送信）。行／列／色はなぞって範囲をずらせる。
      同じ指定をもう一度すると取り消し */
   if(!app.solo&&app.mode==="hint"&&app.myRole==="hinter"){
-    if(!app.connected){toast("まだ相手とつながっていないよ");return false;}
-    hintDrag={kind:hintKind,cells:{},list:[],anchorR:cell.r,anchorC:cell.c,region:null};
+    if(!app.connected){SE.back();toast("まだ相手とつながっていないよ");return false;}
+    hintDrag={kind:hintKind,cells:{},list:[],anchorR:cell.r,anchorC:cell.c,region:null,
+              soundStep:0,lastRangeKey:null};
     if(isRangeKind(hintKind)) setHintRangePreview(cell.r,cell.c);
     else addHintDragCell(cell.r,cell.c);
     return true;
@@ -2324,7 +2639,7 @@ function startBoardInput(x,y){
   pointerDownPos={x:x,y:y};
   pointerDownCell={r:cell.r,c:cell.c};
   lastTouchCell={r:cell.r,c:cell.c};
-  movedBeyond=false; isDragging=false; draggedCells={};
+  movedBeyond=false; isDragging=false; draggedCells={}; dragSoundStep=0;
   return true;
 }
 function moveBoardInput(x,y){
@@ -2380,6 +2695,7 @@ function endBoardInput(){
   if(!pointerDownCell) return;
   var cell=pointerDownCell, wasDragging=isDragging, moved=movedBeyond;
   pointerDownPos=null; pointerDownCell=null; isDragging=false; movedBeyond=false; draggedCells={};
+  dragSoundStep=0;
   if(!wasDragging&&!moved&&canPlay()) handleTap(cell.r,cell.c);
 }
 function sendCursor(r,c){
@@ -2397,6 +2713,8 @@ function applyDragCell(r,c){
   draggedCells[key]=true;
   if(game.stateGrid[r][c]!==dragTarget){
     game.stateGrid[r][c]=dragTarget;
+    if(dragTarget===2) SE.dragNote(dragSoundStep++);
+    else SE.eraseNote(dragSoundStep++);
     afterLocalChange();
   }
 }
@@ -2475,6 +2793,7 @@ function toggleRadenAt(r,c){
   if(!canPlay()) return;
   if(game.stateGrid[r][c]===1){
     game.stateGrid[r][c]=0;
+    SE.erase();
     afterLocalChange();
     return;
   }
@@ -2491,6 +2810,8 @@ function toggleRadenAt(r,c){
         timedNextBoard(750);
       }
     }
+    if(game.cleared) SE.clear(isTimed());
+    else SE.found();
   }else{
     game.lives=Math.max(0,game.lives-1);
     game.mistakes++;
@@ -2505,12 +2826,16 @@ function toggleRadenAt(r,c){
         timedNextBoard(1500);
       }
     }
+    if(game.gameOver) SE.gameOver();
+    else SE.mistake();
   }
   afterLocalChange();
 }
 function toggleExcludeAt(r,c){
   if(!canPlay()||game.stateGrid[r][c]===1) return;
   game.stateGrid[r][c]=game.stateGrid[r][c]===2?0:2;
+  if(game.stateGrid[r][c]===2) SE.xMark();
+  else SE.erase();
   afterLocalChange();
 }
 
@@ -2881,6 +3206,7 @@ function updateHintCancelBtn(){
 }
 function cancelLastHint(){
   if(!lastSentHint) return;
+  SE.back();
   netSend({t:"hintCancel",kind:lastSentHint.kind,cells:lastSentHint.cells,
            r:lastSentHint.r,c:lastSentHint.c,region:lastSentHint.region});
   clearHintCells(lastSentHint.cells||[[lastSentHint.r,lastSentHint.c]]);
@@ -2922,7 +3248,9 @@ function sendHintMsg(){
   input.value="";
 }
 $("hintMsgSendBtn").addEventListener("click",sendHintMsg);
-$("hintMsgInput").addEventListener("keydown",function(e){if(e.key==="Enter")sendHintMsg();});
+$("hintMsgInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){ if($("hintMsgInput").value.trim()) SE.ui(); sendHintMsg(); }
+});
 $("ghostToggle").addEventListener("click",function(){
   ghostOn=!ghostOn;
   $("ghostToggle").classList.toggle("on",ghostOn);
@@ -2956,7 +3284,9 @@ function sendSolverFreeMsg(){
   if(sendSolverMsg(text)) input.value="";
 }
 $("solverMsgSendBtn").addEventListener("click",sendSolverFreeMsg);
-$("solverMsgInput").addEventListener("keydown",function(e){if(e.key==="Enter")sendSolverFreeMsg();});
+$("solverMsgInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){ if($("solverMsgInput").value.trim()) SE.ui(); sendSolverFreeMsg(); }
+});
 
 /* スタンプ */
 var STAMPS=["はやい！","まけた…","つよい","もう少し！","ナイス","すごい！","がんばれ","らでん…？"];
@@ -2975,13 +3305,15 @@ STAMPS.forEach(function(text){
   var b=document.createElement("button");
   b.type="button";
   b.className="preset-btn"; b.textContent=text;
+  b.setAttribute("data-se-skip","1");
   b.addEventListener("click",function(){
     if(document.activeElement) document.activeElement.blur();
-    if(!app.connected){toast("まだ相手とつながっていないよ");return;}
+    if(!app.connected){SE.back();toast("まだ相手とつながっていないよ");return;}
     var t=nowMs();
     if(t-lastStampSentAt<800) return;
     lastStampSentAt=t;
     netSend({t:"stamp",text:text});
+    SE.stamp();
     showStampPop(text,"送信したよ");
   });
   stampRow.appendChild(b);
