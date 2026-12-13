@@ -533,8 +533,11 @@ function toast(msg,isHint){
 }
 
 /* ================= SE（WebAudio合成・外部音声ファイルなし） =================
-   音色の核は「ポコ」: 正弦波＋弱い2倍音（0.22）＋ごく短いノイズクリック。
-   ✕は160Hz→70ms後に230Hzを短く切る2音。なぞりは160Hzをドとして
+   音色の核は小気味いい「ポコ」: 正弦波＋2倍音0.35・3倍音0.12（倍音ほど
+   速く減衰）＋冒頭のごく短いノイズクリック。立ち上がりは約2ms、減衰係数
+   48程度で持続は約0.14秒と余韻短め。すべてのSEをこの音色に統一し、
+   最後の音だけ減衰を緩めて少し長めに残す。基準音は180Hz系。
+   ✕は180Hz→60ms後に260Hzを短く切る2音。なぞりは180Hzをドとして
    ドレミファソラシドレミ…とオクターブを超えて上がり続ける。 */
 var SE=(function(){
   var SCALE7=[0,2,4,5,7,9,11];            /* 長音階（半音数） */
@@ -594,54 +597,50 @@ var SE=(function(){
     if(!peak||!noiseBuf) return;
     var src=c.createBufferSource(); src.buffer=noiseBuf;
     var bp=c.createBiquadFilter(); bp.type="bandpass";
-    bp.frequency.value=Math.min(2400,Math.max(700,freq*4));
-    bp.Q.value=0.9;
+    bp.frequency.value=Math.min(3200,Math.max(900,freq*5));
+    bp.Q.value=0.8;
     var g=c.createGain();
     g.gain.setValueAtTime(0,t);
-    g.gain.linearRampToValueAtTime(peak,t+0.0015);
-    g.gain.exponentialRampToValueAtTime(0.0001,t+0.016);
+    g.gain.linearRampToValueAtTime(peak,t+0.0008);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.010);
     src.connect(bp); bp.connect(g); g.connect(master);
     src.onended=function(){ try{src.disconnect();bp.disconnect();g.disconnect();}catch(e){} };
-    src.start(t,Math.random()*0.35,0.05);
-    src.stop(t+0.06);
+    src.start(t,Math.random()*0.35,0.04);
+    src.stop(t+0.05);
   }
-  /* 丸い単音。opts: harmonics[[倍率,比率]…] / click / attack /
-     pitchStart・pitchEnd（周波数への倍率の滑り） */
+  /* 小気味いい単音。opts: click / attack / decay（減衰係数。大きいほど
+     余韻が短い。既定48で持続約0.14秒） */
   function tone(freq,delay,dur,peak,opts){
     var c=ready(); if(!c) return;
     opts=opts||{};
     var t=c.currentTime+(delay||0);
-    var attack=opts.attack!=null?opts.attack:0.005;
-    var harmonics=opts.harmonics||[[2,0.22]];
-    var parts=[[1,1]].concat(harmonics);
+    var attack=opts.attack!=null?opts.attack:0.0018;
+    var decay=opts.decay!=null?opts.decay:48;
+    /* 基音＋2倍音0.35・3倍音0.12。倍音ほど減衰を速くして明るさは
+       立ち上がりだけに残し、余韻は基音だけが短く残る */
+    var parts=[[1,1,1],[2,0.35,1.7],[3,0.12,2.6]];
     for(var i=0;i<parts.length;i++){
-      (function(mult,ratio){
+      (function(mult,ratio,decayMult){
         var osc=c.createOscillator(); osc.type="sine";
         var f=freq*mult;
-        var ps=opts.pitchStart!=null?opts.pitchStart:1.04;
-        var pe=opts.pitchEnd!=null?opts.pitchEnd:1;
-        osc.frequency.setValueAtTime(f*ps,t);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(20,f*pe),t+Math.min(dur,0.09));
+        /* 冒頭だけわずかに高く入ってすぐ落ち着く「ポ」の滑り */
+        osc.frequency.setValueAtTime(f*1.05,t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20,f),t+Math.min(dur,0.03));
         var g=c.createGain();
-        var p=peak*ratio;
-        var d=mult===1?dur:dur*0.62;
         g.gain.setValueAtTime(0,t);
-        g.gain.linearRampToValueAtTime(p,t+attack);
-        g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+        g.gain.linearRampToValueAtTime(peak*ratio,t+attack);
+        g.gain.setTargetAtTime(0,t+attack,1/(decay*decayMult));
         osc.connect(g); g.connect(master);
         osc.onended=function(){ try{osc.disconnect();g.disconnect();}catch(e){} };
-        osc.start(t); osc.stop(t+d+0.05);
-      })(parts[i][0],parts[i][1]);
+        osc.start(t); osc.stop(t+dur+0.03);
+      })(parts[i][0],parts[i][1],parts[i][2]);
     }
     clickNoise(c,t,freq,opts.click||0);
   }
-  function poko(freq,delay,dur,peak,clickGain,attack){
-    tone(freq,delay,dur,peak,{harmonics:[[2,0.22]],click:clickGain||0,
-      attack:attack!=null?attack:0.005});
-  }
-  function chime(freq,delay,dur,peak){
-    tone(freq,delay,dur,peak,{harmonics:[[2,0.28],[3,0.07]],click:0,
-      attack:0.008,pitchStart:1,pitchEnd:1});
+  function poko(freq,delay,dur,peak,clickGain,attack,decay){
+    tone(freq,delay,dur,peak,{click:clickGain||0,
+      attack:attack!=null?attack:0.0018,
+      decay:decay!=null?decay:48});
   }
   function semisOf(step){
     step=Math.max(0,Math.floor(step)||0);
@@ -661,94 +660,95 @@ var SE=(function(){
       if(!muted){ unlock(); api.ui(); }
     },
     /* ボタン操作の控えめな単音 */
-    ui:function(){ poko(392,0,0.075,0.055,0.010); },
-    /* ✕を付ける: ポコッ（160Hz→70ms後230Hzを「っ」と短く切る） */
+    ui:function(){ poko(441,0,0.09,0.06,0.014); },
+    /* ✕を付ける: ポコッ（180Hz→60ms後260Hzを「っ」と短く切る） */
     xMark:function(){
-      poko(160,0,0.14,0.24,0.035);
-      poko(230,0.07,0.048,0.15,0.020,0.003);
+      poko(180,0,0.11,0.26,0.045,null,55);
+      poko(260,0.06,0.06,0.17,0.028,0.0012,85);
     },
-    /* なぞり: 160Hz=ドから長音階で上がり続ける（離すと呼び側でリセット） */
+    /* なぞり: 180Hz=ドから長音階で上がり続ける（離すと呼び側でリセット） */
     dragNote:function(step,gainScale){
       var semis=semisOf(step);
-      var freq=Math.min(4500,160*Math.pow(2,semis/12));
+      var freq=Math.min(4500,180*Math.pow(2,semis/12));
       var taper=semis<=12?1:Math.max(0.28,Math.pow(2,-(semis-12)/24));
-      var dur=Math.max(0.09,0.16-semis*0.0012);
-      poko(freq,0,dur,0.17*taper*(gainScale||1),0.024*taper);
+      var dur=Math.max(0.085,0.13-semis*0.0012);
+      poko(freq,0,dur,0.19*taper*(gainScale||1),0.032*taper);
     },
-    /* ✕を消すなぞり: 逆に下がっていく柔らかい単音 */
+    /* ✕を消すなぞり: 逆に下がっていく単音 */
     eraseNote:function(step){
       var semis=semisOf(step);
-      var freq=Math.max(85,320*Math.pow(2,-semis/12));
-      poko(freq,0,0.11,0.085,0.012);
+      var freq=Math.max(96,360*Math.pow(2,-semis/12));
+      poko(freq,0,0.09,0.09,0.016);
     },
     erase:function(){
-      poko(230,0,0.09,0.10,0.014);
-      poko(172,0.06,0.085,0.085,0.010);
+      poko(259,0,0.08,0.11,0.018);
+      poko(194,0.05,0.10,0.095,0.014,null,36);
     },
     back:function(){
-      poko(392,0,0.09,0.08,0.010);
-      poko(294,0.07,0.12,0.075,0.008);
+      poko(441,0,0.08,0.085,0.014);
+      poko(331,0.06,0.11,0.08,0.012,null,36);
     },
-    /* らでん発見: ポコ系でドミソド（320→403→480→640Hz、80ms間隔、
-       最後の音だけ余韻長め） */
+    /* らでん発見: ポコ系でドミソド（360→453→540→720Hz、70ms間隔、
+       最後の音だけ少し長め） */
     found:function(gainScale){
       var s=gainScale||1;
-      var notes=[320,403,480,640];
+      var notes=[360,453,540,720];
       for(var i=0;i<notes.length;i++){
         var last=i===notes.length-1;
-        poko(notes[i],i*0.08,last?0.55:0.16,(last?0.18:0.16)*s,last?0.020:0.024);
+        poko(notes[i],i*0.07,last?0.32:0.12,(last?0.19:0.17)*s,
+          last?0.024:0.030,null,last?24:48);
       }
     },
-    /* クリア: ポコ系で320→403→480→640→806→960→1280Hzを90ms間隔で上昇。
-       最後の音だけ余韻長め（タイムアタック中は少し短め） */
+    /* クリア: ポコ系で360→453→540→720→907→1080→1440Hzを80ms間隔で上昇。
+       最後の音だけ少し長め（タイムアタック中はさらに短め） */
     clear:function(short){
       lastClearAt=Date.now();
-      var notes=[320,403,480,640,806,960,1280];
+      var notes=[360,453,540,720,907,1080,1440];
       for(var i=0;i<notes.length;i++){
         var last=i===notes.length-1;
-        poko(notes[i],i*0.09,last?(short?0.45:0.75):0.15,
-          last?0.18:0.16,last?0.020:0.024);
+        poko(notes[i],i*0.08,last?(short?0.30:0.42):0.12,
+          last?0.19:0.17,last?0.024:0.030,null,last?(short?28:20):48);
       }
     },
-    /* ミス（不正解）: ゆっくり下降するポコ3音（240Hz→180Hz→120Hz、160ms間隔）。
-       ✕の「ポコッ」（160Hz→70ms後230Hzを短く切る上昇2音）とは
+    /* ミス（不正解）: ゆっくり下降するポコ3音（270Hz→203Hz→135Hz、150ms間隔）。
+       ✕の「ポコッ」（180Hz→60ms後260Hzを短く切る上昇2音）とは
        音程の向き・間隔・音数のすべてが違うので聞き分けられる */
     mistake:function(){
-      poko(240,0,0.22,0.20,0.022);
-      poko(180,0.16,0.22,0.19,0.020);
-      poko(120,0.32,0.38,0.18,0.016);
+      poko(270,0,0.14,0.21,0.030);
+      poko(203,0.15,0.14,0.20,0.026);
+      poko(135,0.30,0.34,0.19,0.020,null,22);
     },
     gameOver:function(){
       lastGameOverAt=Date.now();
       api.mistake();
-      /* 不正解3音（最後の音は0.32秒開始）の余韻が収まってから続ける */
-      chime(329.63,0.66,0.28,0.115);
-      chime(261.63,0.85,0.55,0.115);
+      /* 不正解3音（最後の音は0.30秒開始）の余韻が収まってから続ける */
+      poko(371,0.58,0.16,0.12,0.020);
+      poko(294,0.74,0.38,0.12,0.018,null,20);
     },
-    /* 勝ち: ポコ系で480→640→806→960Hzを120ms間隔で上昇 */
+    /* 勝ち: ポコ系で540→720→907→1080Hzを110ms間隔で上昇 */
     win:function(delay){
       delay=delay||0;
-      var notes=[480,640,806,960];
+      var notes=[540,720,907,1080];
       for(var i=0;i<notes.length;i++){
         var last=i===notes.length-1;
-        poko(notes[i],delay+i*0.12,last?0.60:0.18,
-          last?0.18:0.16,last?0.020:0.024);
+        poko(notes[i],delay+i*0.11,last?0.38:0.13,
+          last?0.19:0.17,last?0.024:0.030,null,last?22:48);
       }
     },
-    /* 負け: ポコ系で320→269→240→160Hzを160ms間隔で下降 */
+    /* 負け: ポコ系で360→303→270→180Hzを150ms間隔で下降 */
     lose:function(delay){
       delay=delay||0;
-      var notes=[320,269,240,160];
+      var notes=[360,303,270,180];
       for(var i=0;i<notes.length;i++){
         var last=i===notes.length-1;
-        poko(notes[i],delay+i*0.16,last?0.65:0.22,
-          last?0.17:0.16,last?0.018:0.022);
+        poko(notes[i],delay+i*0.15,last?0.40:0.14,
+          last?0.18:0.17,last?0.022:0.028,null,last?20:48);
       }
     },
     draw:function(delay){
       delay=delay||0;
-      chime(440,delay,0.26,0.11);
-      chime(523.25,delay+0.14,0.42,0.11);
+      poko(495,delay,0.14,0.12,0.022);
+      poko(589,delay+0.12,0.34,0.12,0.020,null,24);
     },
     /* 勝敗。クリア／ゲームオーバーの音と重なる直後の確定では二重に鳴らさない */
     result:function(res,delay,force){
@@ -759,44 +759,44 @@ var SE=(function(){
       else if(res==="lose") api.lose(delay);
       else if(res==="draw") api.draw(delay);
     },
-    /* カウントダウン: 440Hzを0.5秒間隔で3回（呼び側の表示切替と同期）、
-       最後に880Hz */
-    count:function(){ poko(440,0,0.16,0.14,0.016); },
-    go:function(){ poko(880,0,0.50,0.17,0.020); },
+    /* カウントダウン: 495Hzを0.5秒間隔で3回（呼び側の表示切替と同期）、
+       最後に990Hz */
+    count:function(){ poko(495,0,0.12,0.15,0.024); },
+    go:function(){ poko(990,0,0.38,0.18,0.028,null,22); },
     timeUp:function(){
-      chime(880,0,0.20,0.13);
-      chime(659.25,0.17,0.42,0.12);
+      poko(990,0,0.14,0.14,0.026);
+      poko(742,0.15,0.36,0.13,0.022,null,22);
     },
-    /* ヒント受信: ポコ系で640→960Hzの2音 */
+    /* ヒント受信: ポコ系で720→1080Hzの2音 */
     hintReceive:function(){
-      poko(640,0,0.16,0.13,0.020);
-      poko(960,0.08,0.40,0.13,0.018);
+      poko(720,0,0.12,0.14,0.026);
+      poko(1080,0.07,0.32,0.14,0.022,null,24);
     },
     message:function(){
-      chime(587.33,0,0.20,0.075);
-      chime(783.99,0.07,0.28,0.07);
+      poko(661,0,0.11,0.085,0.018);
+      poko(882,0.06,0.20,0.08,0.016,null,32);
     },
     request:function(){
-      chime(880,0,0.14,0.10);
-      chime(880,0.16,0.14,0.10);
-      chime(1174.66,0.32,0.30,0.09);
+      poko(990,0,0.10,0.11,0.022);
+      poko(990,0.14,0.10,0.11,0.022);
+      poko(1322,0.28,0.24,0.10,0.020,null,28);
     },
     stamp:function(){
-      poko(196,0,0.13,0.18,0.05);
-      chime(659.25,0.055,0.30,0.09);
-      chime(880,0.11,0.36,0.06);
+      poko(221,0,0.11,0.19,0.055);
+      poko(742,0.05,0.14,0.10,0.020);
+      poko(990,0.10,0.26,0.07,0.016,null,28);
     },
     connect:function(){
-      chime(523.25,0,0.24,0.09);
-      chime(783.99,0.09,0.36,0.09);
+      poko(589,0,0.13,0.10,0.020);
+      poko(882,0.08,0.26,0.10,0.018,null,28);
     },
     disconnect:function(){
-      poko(329.63,0,0.16,0.09,0.010);
-      poko(261.63,0.13,0.24,0.085,0.008);
+      poko(371,0,0.12,0.095,0.016);
+      poko(294,0.11,0.20,0.09,0.014,null,32);
     },
     notify:function(){
-      chime(783.99,0,0.20,0.09);
-      chime(1046.5,0.10,0.30,0.085);
+      poko(882,0,0.12,0.10,0.020);
+      poko(1177,0.09,0.26,0.095,0.018,null,28);
     }
   };
 
