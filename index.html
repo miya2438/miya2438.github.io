@@ -51,6 +51,8 @@
   .seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--border);border-radius:999px;overflow:hidden}
   .seg button{border:none;background:var(--panel);padding:9px 4px;font-weight:800;font-size:.82rem;color:var(--sub);cursor:pointer}
   .seg button.selected{background:var(--accent);color:#fff}
+  .seg-label{font-size:.74rem;font-weight:800;color:var(--sub);margin-bottom:5px}
+  .seg-note{font-size:.7rem;font-weight:700;color:var(--sub);line-height:1.55;margin:6px 0 0;text-align:center}
   .primary-btn{background:var(--accent);color:#fff;border:none;border-radius:12px;padding:13px 14px;
     font-size:.95rem;font-weight:800;cursor:pointer;width:100%}
   .primary-btn:active{transform:scale(.985)}
@@ -88,6 +90,7 @@
   .conn-dot.warn{background:var(--hint)}
   .timer-pill{font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace;
     min-width:100px;justify-content:center}
+  .timer-pill.urgent{color:var(--danger);border-color:#fca5a5;background:#fef2f2}
 
   /* rules */
   .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--panel);
@@ -123,17 +126,26 @@
   .cell.show-ghost .ghost-dot{display:block}
   .cell.wrong-flash,.cell.last-mistake{box-shadow:inset 0 0 0 3px var(--danger);animation:shake .32s ease}
   @keyframes shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-3px,0)}75%{transform:translate(3px,0)}}
-  .cell.cursor-here{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 5px rgba(59,47,47,.55)}
+  .cell.cursor-here{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 7px var(--accent);
+    animation:cursorPulse .5s ease-in-out infinite alternate;z-index:4}
+  @keyframes cursorPulse{from{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 5px rgba(59,47,47,.65)}
+    to{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 8px var(--accent)}}
   .cell .hint-marker{position:absolute;inset:1px;border-radius:6px;z-index:3;pointer-events:none;display:none;
     align-items:flex-start;justify-content:flex-end}
   .cell.hint-on .hint-marker{display:flex;animation:hintPulse .55s ease-in-out infinite alternate}
   .hint-marker .h-badge{font-size:.62rem;font-weight:900;color:#fff;border-radius:0 5px 0 7px;padding:1px 5px;line-height:1.5}
-  .cell.hint-point .hint-marker{box-shadow:inset 0 0 0 3px var(--hint)}
+  .cell.hint-point .hint-marker{box-shadow:inset 0 0 0 4px var(--hint);background:rgba(245,158,11,.28)}
   .cell.hint-point .h-badge{background:var(--hint)}
-  .cell.hint-here .hint-marker{box-shadow:inset 0 0 0 3px var(--success)}
+  .cell.hint-here .hint-marker{box-shadow:inset 0 0 0 4px var(--success);background:rgba(46,139,87,.30)}
   .cell.hint-here .h-badge{background:var(--success)}
-  .cell.hint-no .hint-marker{box-shadow:inset 0 0 0 3px var(--hint3)}
+  .cell.hint-no .hint-marker{box-shadow:inset 0 0 0 4px var(--hint3);background:rgba(229,72,56,.26)}
   .cell.hint-no .h-badge{background:var(--hint3)}
+  .cell.hint-row .hint-marker{box-shadow:inset 0 0 0 4px #7c3aed;background:rgba(124,58,237,.26)}
+  .cell.hint-row .h-badge{background:#7c3aed}
+  .cell.hint-col .hint-marker{box-shadow:inset 0 0 0 4px #0891b2;background:rgba(8,145,178,.26)}
+  .cell.hint-col .h-badge{background:#0891b2}
+  .cell.hint-region .hint-marker{box-shadow:inset 0 0 0 4px #db2777;background:rgba(219,39,119,.24)}
+  .cell.hint-region .h-badge{background:#db2777}
   @keyframes hintPulse{from{opacity:.55}to{opacity:1}}
   .board-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:15;
     background:rgba(255,250,246,.30);pointer-events:none;text-align:center}
@@ -178,6 +190,19 @@
   .hint-kind-btn.selected-point{border-color:var(--hint);background:#fff8ea}
   .hint-kind-btn.selected-here{border-color:var(--success);background:#ecfdf3}
   .hint-kind-btn.selected-no{border-color:var(--hint3);background:#fef2f2}
+  .hint-kind-btn.selected-row{border-color:#7c3aed;background:#f3efff}
+  .hint-kind-btn.selected-col{border-color:#0891b2;background:#e8f7fb}
+  .hint-kind-btn.selected-region{border-color:#db2777;background:#fdeef5}
+  .hint-kind-bar{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:10px;
+    box-shadow:0 4px 14px rgba(85,50,35,.06);display:flex;flex-direction:column;gap:8px}
+  .hint-kind-bar .hint-kind-btn{padding:13px 4px;font-size:1rem;border-radius:14px}
+  .hint-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.76rem;font-weight:800}
+  .hint-legend .lg-point{color:#b45309}
+  .hint-legend .lg-here{color:var(--success)}
+  .hint-legend .lg-no{color:var(--hint3)}
+  .hint-legend .lg-row{color:#7c3aed}
+  .hint-legend .lg-col{color:#0891b2}
+  .hint-legend .lg-region{color:#db2777}
   .preset-row{display:flex;flex-wrap:wrap;gap:6px}
   .preset-btn{border:1px solid var(--border);background:var(--panel);border-radius:999px;padding:7px 13px;
     font-size:.78rem;font-weight:800;cursor:pointer;color:var(--text)}
@@ -213,6 +238,10 @@
     /* 進捗テキストの折り返し（1行⇔2行）でカード高さが変わらないよう2行分を確保 */
     min-height:2.9em}
   .vs-status b{color:var(--text)}
+  .vs-card.timed .vs-meta{font-size:.74rem;min-width:11.5em}
+  .record-line{font-size:.78rem;font-weight:800;text-align:center;line-height:1.45;min-height:1.45em;
+    background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:5px 10px}
+  .record-line b{color:#8a5a00}
 
   /* toast */
   .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
@@ -221,6 +250,16 @@
     max-width:92vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25);line-height:1.5}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .hint-toast{background:#8a5a00}
+
+  /* stamp pop */
+  .stamp-pop{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:90;
+    pointer-events:none;text-align:center;background:rgba(255,255,255,.95);
+    border:3px solid var(--hint);border-radius:22px;padding:18px 34px 13px;
+    box-shadow:0 14px 40px rgba(85,50,35,.30);animation:stampPop .38s cubic-bezier(.22,1.5,.36,1)}
+  .stamp-pop-text{font-size:2.5rem;font-weight:900;letter-spacing:.05em;line-height:1.15;color:var(--text)}
+  .stamp-pop-from{font-size:.76rem;font-weight:800;color:var(--sub);margin-top:3px}
+  @keyframes stampPop{from{transform:translate(-50%,-50%) scale(.4) rotate(-6deg);opacity:0}
+    to{transform:translate(-50%,-50%) scale(1) rotate(-2deg);opacity:1}}
   @media (prefers-reduced-motion:reduce){
     .cell.hint-on .hint-marker,.count-num,.stamp-badge,.spinner{animation:none}
   }
@@ -254,14 +293,30 @@
         <button class="mode-btn" id="modeRaceBtn">
           <div class="m-emoji">🏁</div>
           <div class="m-name">競争モード</div>
-          <div class="m-desc">同じ問題を同時に解いて<br/>クリアタイムで勝負</div>
+          <div class="m-desc">同じ問題を同時に解いて<br/>速さで勝負</div>
         </button>
+      </div>
+      <div id="raceSegWrap" class="hidden">
+        <div class="seg-label">競争の形式</div>
+        <div class="seg" id="raceSeg">
+          <button id="raceSingleBtn" class="selected">1面対戦</button>
+          <button id="raceTimedBtn">⏱ 3分タイムアタック</button>
+        </div>
+        <p class="seg-note" id="raceDesc">同じ1面を同時に解いて、先にクリアした方の勝ち</p>
       </div>
       <div id="roleSegWrap">
         <div class="seg" id="roleSeg">
           <button id="roleSolverBtn" class="selected">自分が解く</button>
           <button id="roleHinterBtn">自分がヒントを出す</button>
         </div>
+      </div>
+      <div>
+        <div class="seg-label">難易度（部屋を作る人が決める・両者同じ条件）</div>
+        <div class="seg" id="diffSeg">
+          <button id="diffNormalBtn" class="selected">ふつう</button>
+          <button id="diffHardBtn">むずかしい（ハード）</button>
+        </div>
+        <p class="seg-note" id="diffDesc">いつもの盤面。答えは1通りだけ</p>
       </div>
       <button class="primary-btn" id="createRoomBtn">部屋を作る（コードを発行）</button>
       <p class="error-text hidden" id="lobbyError"></p>
@@ -318,6 +373,22 @@
     </section>
     <div style="height:10px"></div>
 
+    <!-- ヒント役: 種類の大きな切替（盤面の上） -->
+    <div class="hint-kind-bar hidden" id="hintKindBar">
+      <div class="hint-kinds">
+        <button type="button" class="hint-kind-btn selected-point" data-kind="point">👉 ここ見て</button>
+        <button type="button" class="hint-kind-btn" data-kind="here">◎ ここにいるよ</button>
+        <button type="button" class="hint-kind-btn" data-kind="no">✕ ここは違う</button>
+      </div>
+      <div class="hint-kinds">
+        <button type="button" class="hint-kind-btn" data-kind="row">↔ 行まるごと</button>
+        <button type="button" class="hint-kind-btn" data-kind="col">↕ 列まるごと</button>
+        <button type="button" class="hint-kind-btn" data-kind="region">🎨 色まるごと</button>
+      </div>
+      <button type="button" class="ghost-btn" id="hintCancelBtn" disabled>↩ 直前のヒントを取り消す</button>
+    </div>
+    <div style="height:10px" id="hintKindSpacer"></div>
+
     <main class="board-card">
       <div id="board" class="board"></div>
       <div id="countOverlay" class="board-overlay"><div class="count-num" id="countNum">3</div></div>
@@ -333,21 +404,24 @@
 
     <!-- 競争: 相手の進捗 -->
     <div class="vs-card hidden" id="vsCard">
+      <div class="record-line" id="recordLine">通算成績　まだ対戦なし</div>
       <div class="vs-row"><span class="who">自分</span><div class="vs-bar"><div class="vs-fill me" id="myFill"></div></div><span class="vs-meta" id="myMeta">0/8 🍶🍶🍶</span></div>
       <div class="vs-row"><span class="who">相手</span><div class="vs-bar"><div class="vs-fill opp" id="oppFill"></div></div><span class="vs-meta" id="oppMeta">0/8 🍶🍶🍶</span></div>
       <div class="vs-status" id="vsStatus">相手の進捗はここにリアルタイムで出るよ（場所は見えない）</div>
     </div>
     <div style="height:10px" id="vsSpacer"></div>
 
+    <!-- スタンプ -->
+    <div class="tool-card hidden" id="stampCard">
+      <h3>スタンプを送る</h3>
+      <div class="preset-row" id="stampRow"></div>
+    </div>
+    <div style="height:10px" id="stampSpacer"></div>
+
     <!-- ヒント役ツール -->
     <div class="tool-card hidden" id="hintTools">
       <h3>💡 ヒントを出す</h3>
-      <p class="desc">種類を選んで盤面のマスをタップすると、相手の盤面にその場所が光るよ。</p>
-      <div class="hint-kinds">
-        <button class="hint-kind-btn selected-point" data-kind="point">👉<br/>ここ見て</button>
-        <button class="hint-kind-btn" data-kind="here">◎<br/>ここにいるよ</button>
-        <button class="hint-kind-btn" data-kind="no">✕<br/>ここは違う</button>
-      </div>
+      <p class="desc">盤面の上のボタンで種類を選んで、マスをタップすればすぐ送れるよ。指でなぞれば複数マスをまとめて指定できる。「行／列／色まるごと」は、その範囲のマスをタップすると範囲全体が相手画面で光るよ。同じ指定をもう一度すると取り消し。</p>
       <div class="preset-row" id="presetRow"></div>
       <div class="msg-row">
         <input class="msg-input" id="hintMsgInput" maxlength="60" placeholder="自由にヒントを書く…" />
@@ -361,6 +435,14 @@
 
     <!-- 解く人ツール -->
     <div class="tool-card hidden" id="solverTools">
+      <div class="hint-legend">
+        <span class="lg-point">👉 ここ見て</span>
+        <span class="lg-here">◎ ここにいるよ</span>
+        <span class="lg-no">✕ ここは違う</span>
+        <span class="lg-row">↔ 行</span>
+        <span class="lg-col">↕ 列</span>
+        <span class="lg-region">🎨 色</span>
+      </div>
       <div class="toggle-row">
         <span>詰まったら声をかけてね</span>
         <button class="small-btn" id="hintRequestBtn">🙏 ヒントちょうだい</button>
@@ -374,6 +456,10 @@
   </section>
 </div>
 
+<div class="stamp-pop hidden" id="stampPop">
+  <div class="stamp-pop-text" id="stampPopText"></div>
+  <div class="stamp-pop-from" id="stampPopFrom"></div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -435,11 +521,12 @@ function generateValidRadens(){
 function generateClueRegions(targetCoords){
   var shuffledRegs=shuffle(REGION_IDS);
   var grid=[]; for(var i=0;i<SIZE;i++) grid.push(Array(SIZE).fill(null));
+  var isTarget=[]; for(var t=0;t<SIZE;t++) isTarget.push(Array(SIZE).fill(false));
   var caps=shuffle([1,2,3,6,9,12,15,16]);
   var targetCap={}, counts={};
   shuffledRegs.forEach(function(reg,idx){
     targetCap[reg]=caps[idx]; counts[reg]=1;
-    var pos=targetCoords[idx]; grid[pos.r][pos.c]=reg;
+    var pos=targetCoords[idx]; grid[pos.r][pos.c]=reg; isTarget[pos.r][pos.c]=true;
   });
   var dirs=[[-1,0],[1,0],[0,-1],[0,1]];
   var unassigned=SIZE*SIZE-targetCoords.length, guard=0;
@@ -449,26 +536,23 @@ function generateClueRegions(targetCoords){
     var pool=active.length?active:shuffle(shuffledRegs);
     var moved=false;
     for(var pi=0;pi<pool.length;pi++){
-      var reg=pool[pi], candidates=[];
+      var reg=pool[pi], low=[], high=[];
       for(var r=0;r<SIZE;r++)for(var c=0;c<SIZE;c++){
         if(grid[r][c]!==reg) continue;
-        var sd=shuffle(dirs);
-        for(var di=0;di<sd.length;di++){
-          var nr=r+sd[di][0], nc=c+sd[di][1];
-          if(nr<0||nr>=SIZE||nc<0||nc>=SIZE||grid[nr][nc]!==null) continue;
-          if(targetCoords.some(function(p){return p.r===nr&&p.c===nc;})) continue;
+        for(var di=0;di<4;di++){
+          var nr=r+dirs[di][0], nc=c+dirs[di][1];
+          if(nr<0||nr>=SIZE||nc<0||nc>=SIZE||grid[nr][nc]!==null||isTarget[nr][nc]) continue;
           var same=0;
-          for(var k=0;k<dirs.length;k++){
+          for(var k=0;k<4;k++){
             var ar=nr+dirs[k][0], ac=nc+dirs[k][1];
             if(ar>=0&&ar<SIZE&&ac>=0&&ac<SIZE&&grid[ar][ac]===reg) same++;
           }
-          candidates.push({r:nr,c:nc,penalty:same>=2?1:0});
+          (same>=2?high:low).push({r:nr,c:nc});
         }
       }
+      var candidates=low.length?low:high;
       if(candidates.length){
-        candidates.sort(function(a,b){return a.penalty-b.penalty;});
-        var low=candidates.filter(function(x){return x.penalty===candidates[0].penalty;});
-        var pick=low[Math.floor(Math.random()*low.length)];
+        var pick=candidates[Math.floor(Math.random()*candidates.length)];
         grid[pick.r][pick.c]=reg; counts[reg]++; unassigned--; moved=true; break;
       }
     }
@@ -487,42 +571,33 @@ function generateClueRegions(targetCoords){
   return grid;
 }
 
-function hasGoodStarterClues(regGrid){
-  var thick=0;
-  for(var r=0;r<SIZE-1;r++)for(var c=0;c<SIZE-1;c++){
-    var id=regGrid[r][c];
-    if(regGrid[r][c+1]===id&&regGrid[r+1][c]===id&&regGrid[r+1][c+1]===id) thick++;
-  }
-  if(thick>2) return false;
-  var small=0;
-  REGION_IDS.forEach(function(reg){
-    var cnt=0;
-    for(var r=0;r<SIZE;r++)for(var c=0;c<SIZE;c++) if(regGrid[r][c]===reg) cnt++;
-    if(cnt<=3) small++;
-  });
-  return small>=2;
-}
-
-function countTotalSolutions(regGrid){
-  var posByRow=Array(SIZE).fill(-1), usedCol=Array(SIZE).fill(false), usedReg={}, count=0;
-  function dfs(r){
-    if(count>=2) return;
-    if(r===SIZE){count++;return;}
+/* 解の数を数える（capで打ち切り）。隣接チェックは直前の行だけで足りる */
+function countTotalSolutions(regGrid,cap){
+  cap=cap||2;
+  var regIdx={}; REGION_IDS.forEach(function(r,i){regIdx[r]=i;});
+  var cellReg=[];
+  for(var r=0;r<SIZE;r++){cellReg.push([]);for(var c=0;c<SIZE;c++)cellReg[r].push(regIdx[regGrid[r][c]]);}
+  var count=0;
+  function dfs(row,usedCol,usedReg,prevCol){
+    if(count>=cap) return;
+    if(row===SIZE){count++;return;}
     for(var c=0;c<SIZE;c++){
-      if(usedCol[c]) continue;
-      var reg=regGrid[r][c];
-      if(usedReg[reg]) continue;
-      var adj=false;
-      for(var pr=0;pr<r;pr++) if(isAdjacent(pr,posByRow[pr],r,c)){adj=true;break;}
-      if(adj) continue;
-      posByRow[r]=c; usedCol[c]=true; usedReg[reg]=true;
-      dfs(r+1);
-      delete usedReg[reg]; usedCol[c]=false; posByRow[r]=-1;
-      if(count>=2) return;
+      if(usedCol&(1<<c)) continue;
+      if(prevCol>=0&&Math.abs(prevCol-c)<=1) continue;
+      var reg=cellReg[row][c];
+      if(usedReg&(1<<reg)) continue;
+      dfs(row+1,usedCol|(1<<c),usedReg|(1<<reg),c);
+      if(count>=cap) return;
     }
   }
-  dfs(0);
+  dfs(0,0,0,-1);
   return count;
+}
+
+function regionSizesOf(regGrid){
+  var s={}; REGION_IDS.forEach(function(r){s[r]=0;});
+  for(var r=0;r<SIZE;r++)for(var c=0;c<SIZE;c++) s[regGrid[r][c]]++;
+  return REGION_IDS.map(function(r){return s[r];});
 }
 
 function evaluateReasoningChain(regGrid){
@@ -638,26 +713,109 @@ function evaluateReasoningChain(regGrid){
   return {solvedPeople:solvedPeople,initialDirectLocks:initialDirectLocks,valid:true};
 }
 
-function generatePuzzle(){
-  var best=null, fallback=null, attempt, gen, regGrid, chain;
-  for(attempt=0;attempt<800;attempt++){
-    gen=generateValidRadens(); regGrid=generateClueRegions(gen.targetCoords);
-    if(countTotalSolutions(regGrid)!==1) continue;
-    if(!fallback) fallback={sol:gen.sol,regGrid:regGrid};
-    if(!hasGoodStarterClues(regGrid)) continue;
-    chain=evaluateReasoningChain(regGrid);
-    if(chain.valid&&chain.solvedPeople===SIZE&&chain.initialDirectLocks>=2){best={sol:gen.sol,regGrid:regGrid};break;}
+/* ふつう: 一意解の盤面が出るまで生成し直す（答えは必ず1通り） */
+function generatePuzzleNormal(){
+  var last=null;
+  for(var attempt=0;attempt<12000;attempt++){
+    var gen=generateValidRadens();
+    var regGrid=generateClueRegions(gen.targetCoords);
+    last={sol:gen.sol,regGrid:regGrid};
+    if(countTotalSolutions(regGrid)===1) return last;
   }
-  if(!best){
-    for(attempt=0;attempt<400;attempt++){
-      gen=generateValidRadens(); regGrid=generateClueRegions(gen.targetCoords);
-      if(countTotalSolutions(regGrid)===1){
-        chain=evaluateReasoningChain(regGrid);
-        if(chain.valid&&chain.solvedPeople===SIZE){best={sol:gen.sol,regGrid:regGrid};break;}
-      }
+  return last;
+}
+
+/* ハード評価: 一意解かつ推理の連鎖で最後まで解ける盤面だけを対象に、
+   最初の確定マス（initialDirectLocks）が少なく、小さい領域（5マス以下）が
+   散らばっているほど良い（rankが小さいほど難しい） */
+function evalHardGrid(regGrid){
+  if(countTotalSolutions(regGrid)!==1) return null;
+  var chain=evaluateReasoningChain(regGrid);
+  if(!chain.valid||chain.solvedPeople!==SIZE) return null;
+  var vals=regionSizesOf(regGrid);
+  var min=Math.min.apply(null,vals), max=Math.max.apply(null,vals);
+  var small=vals.filter(function(v){return v<=5;}).length;
+  var rank=chain.initialDirectLocks*5+(min<2?4:0)+Math.max(0,max-15)*1.5-small*2;
+  return {rank:rank,locks:chain.initialDirectLocks,min:min,max:max,small:small};
+}
+function connectedAfterRemoval(regGrid,r,c){
+  var reg=regGrid[r][c], total=0, sr=-1, sc=-1;
+  for(var i=0;i<SIZE;i++)for(var j=0;j<SIZE;j++){
+    if(regGrid[i][j]===reg&&!(i===r&&j===c)){total++;sr=i;sc=j;}
+  }
+  if(total===0) return false;
+  var seen={}, stack=[[sr,sc]], cnt=0;
+  seen[sr+","+sc]=1;
+  while(stack.length){
+    var cur=stack.pop(); cnt++;
+    var dirs=[[-1,0],[1,0],[0,-1],[0,1]];
+    for(var d=0;d<4;d++){
+      var nr=cur[0]+dirs[d][0], nc=cur[1]+dirs[d][1];
+      if(nr<0||nr>=SIZE||nc<0||nc>=SIZE||seen[nr+","+nc]) continue;
+      if(regGrid[nr][nc]!==reg||(nr===r&&nc===c)) continue;
+      seen[nr+","+nc]=1; stack.push([nr,nc]);
     }
   }
-  return best||fallback||(function(){var g=generateValidRadens();return {sol:g.sol,regGrid:generateClueRegions(g.targetCoords)};})();
+  return cnt===total;
+}
+
+/* ハード: 推理で解ける一意解を種にして、色領域の境界を1マスずつ動かしながら
+   一意解・推理可能を保ったまま「確定マスが少なく小さい領域が散らばる」形へ寄せる。
+   らでんのマス自体は動かさないので答えは変わらない。時間予算内で最良のものを返す */
+function generatePuzzleHard(budgetMs){
+  var deadline=nowMs()+(budgetMs||900);
+  var seed=null, seedEv=null, fallback=null, seedAttempts=0;
+  while(nowMs()<deadline-60&&seedAttempts++<2500){
+    var gen=generateValidRadens();
+    var regGrid=generateClueRegions(gen.targetCoords);
+    if(countTotalSolutions(regGrid)!==1) continue;
+    if(!fallback) fallback={sol:gen.sol,regGrid:regGrid};
+    var ev=evalHardGrid(regGrid);
+    if(ev){ seed={sol:gen.sol,regGrid:regGrid}; seedEv=ev; break; }
+  }
+  if(!seed) return fallback||generatePuzzleNormal();
+  var g=seed.regGrid.map(function(row){return row.slice();});
+  var cur=seedEv;
+  var best=g.map(function(row){return row.slice();}), bestEv=seedEv;
+  var sinceBest=0, iter=0;
+  while(nowMs()<deadline&&iter<4000){
+    if(bestEv.locks<=2&&bestEv.small>=3) break;
+    if(sinceBest>2500){
+      g=best.map(function(row){return row.slice();});
+      cur=bestEv; sinceBest=0;
+    }
+    iter++;
+    var r=Math.floor(Math.random()*SIZE), c=Math.floor(Math.random()*SIZE);
+    if(seed.sol[r][c]) continue;
+    var dirs=shuffle([[-1,0],[1,0],[0,-1],[0,1]]);
+    var newReg=null;
+    for(var d=0;d<4;d++){
+      var nr=r+dirs[d][0], nc=c+dirs[d][1];
+      if(nr>=0&&nr<SIZE&&nc>=0&&nc<SIZE&&g[nr][nc]!==g[r][c]){newReg=g[nr][nc];break;}
+    }
+    if(!newReg) continue;
+    var sizes={}; REGION_IDS.forEach(function(reg){sizes[reg]=0;});
+    for(var i=0;i<SIZE;i++)for(var j=0;j<SIZE;j++) sizes[g[i][j]]++;
+    if(sizes[g[r][c]]<=2) continue;
+    if(!connectedAfterRemoval(g,r,c)) continue;
+    var old=g[r][c]; g[r][c]=newReg;
+    var ev2=evalHardGrid(g);
+    if(!ev2){ g[r][c]=old; sinceBest++; continue; }
+    if(ev2.rank>cur.rank+2){ g[r][c]=old; sinceBest++; continue; }
+    if(ev2.rank>cur.rank&&Math.random()<0.75){ g[r][c]=old; sinceBest++; continue; }
+    cur=ev2;
+    if(ev2.rank<bestEv.rank){
+      best=g.map(function(row){return row.slice();});
+      bestEv=ev2; sinceBest=0;
+    }else{
+      sinceBest++;
+    }
+  }
+  return {sol:seed.sol,regGrid:best};
+}
+
+function generatePuzzle(difficulty,budgetMs){
+  return difficulty==="hard" ? generatePuzzleHard(budgetMs) : generatePuzzleNormal();
 }
 function encodePuzzle(p){
   var region="", solution="";
@@ -686,6 +844,8 @@ function decodePuzzle(enc){
 var app = {
   screen:"lobby",            // lobby | wait | game
   mode:"hint",               // hint | race
+  raceType:"single",         // race時 single(1面) | timed(3分タイムアタック)
+  difficulty:"normal",       // normal | hard（ホストが決め、両者同じ）
   solo:false,
   isHost:false,
   myRole:"solver",           // hint時 solver|hinter / race時 racer
@@ -708,8 +868,45 @@ var game = {
   clearMs:null, mistakes:0,
   result:null                // race: "win"|"lose"|null（確定した勝敗）
 };
-var opp = {placed:0,lives:MAX_LIVES,mistakes:0,status:"waiting",clearMs:null,xCount:0};
+function freshOpp(){
+  return {placed:0,lives:MAX_LIVES,mistakes:0,status:"waiting",clearMs:null,xCount:0,
+          clears:0,boardIndex:0,totalMistakes:0};
+}
+var opp = freshOpp();
+/* 3分タイムアタックのセッション状態（盤面キューはホストが配り、両者まったく同じ順序） */
+var TIMED_MS = 180000, TIMED_BOARDS = 10;
+var timed = {
+  sessionId:0, queue:[], index:0, clears:0, totalMistakes:0,
+  active:false, finished:false, result:null, endAtLocal:null,
+  nextTimer:null, endTimer:null, decideTimer:null, genToken:0, exhausted:false
+};
+function isTimed(){ return app.mode==="race"&&app.raceType==="timed"&&!app.solo; }
+/* 通算成績（同じ部屋の間だけ保持） */
+var record = {myWins:0,oppWins:0,draws:0,streak:0,streakSide:null};
+var recordedMatchKey = null;
+function resetRecord(){
+  record={myWins:0,oppWins:0,draws:0,streak:0,streakSide:null};
+  recordedMatchKey=null;
+}
+function recordMatch(matchKey,result){
+  if(!matchKey||recordedMatchKey===matchKey) return;
+  if(result!=="win"&&result!=="lose"&&result!=="draw") return;
+  recordedMatchKey=matchKey;
+  if(result==="draw"){ record.draws++; record.streak=0; record.streakSide=null; return; }
+  var side=result==="win"?"me":"opp";
+  if(side==="me") record.myWins++; else record.oppWins++;
+  if(record.streakSide===side) record.streak++;
+  else { record.streakSide=side; record.streak=1; }
+}
+function recordText(){
+  if(record.myWins+record.oppWins+record.draws===0) return "通算成績　まだ対戦なし";
+  var s="通算成績　自分 "+record.myWins+"勝 ― "+record.oppWins+"勝 相手";
+  if(record.draws>0) s+="（引分"+record.draws+"）";
+  if(record.streak>=2) s+="　・　"+(record.streakSide==="me"?"自分":"相手")+record.streak+"連勝中！";
+  return s;
+}
 var hintKind="point", ghostOn=false;
+var lastSentHint=null;       // {r,c,kind} 取り消し用
 var hintMarks={};            // "r,c" -> {kind,until}
 var cursorCell=null, cursorUntil=0;
 
@@ -958,14 +1155,19 @@ function handleNetMessage(msg,via){
     if(!lockTransport(via)) return;
     /* hello: モードと役割を伝える。guestの役割はhostの逆 */
     var guestRole = app.mode==="race" ? "racer" : (app.myRole==="solver" ? "hinter" : "solver");
-    netSendRaw({t:"hello",mode:app.mode,guestRole:guestRole},"p2p");
-    netSendRaw({t:"hello",mode:app.mode,guestRole:guestRole},"relay");
+    var hello={t:"hello",mode:app.mode,guestRole:guestRole,
+               raceType:app.raceType,difficulty:app.difficulty};
+    netSendRaw(hello,"p2p");
+    netSendRaw(hello,"relay");
     onConnected();
     return;
   }
   if(msg.t==="hello"&&!app.isHost){
     if(net.locked) return;
-    app.mode=msg.mode; app.myRole=msg.guestRole;
+    app.mode=msg.mode==="race"?"race":"hint";
+    app.myRole=msg.guestRole;
+    app.raceType=msg.raceType==="timed"?"timed":"single";
+    app.difficulty=msg.difficulty==="hard"?"hard":"normal";
     if(!lockTransport(via)) return;
     onConnected();
     return;
@@ -995,9 +1197,44 @@ function handleNetMessage(msg,via){
     case "progress": /* 競争: 相手の進捗 */
       if(app.mode==="race") applyOppProgress(msg);
       break;
-    case "hint":
-      showHintMark(msg.r,msg.c,msg.kind);
+    case "hint": {
+      if(["point","here","no","row","col","region"].indexOf(msg.kind)<0) break;
+      var hr=Math.floor(Number(msg.r)), hc=Math.floor(Number(msg.c));
+      if(!(hr>=0&&hr<SIZE&&hc>=0&&hc<SIZE)) break;
+      if(msg.kind==="region"&&REGION_IDS.indexOf(msg.region)<0) break;
+      applyHintCells(msg.kind,hintCellsFor(msg.kind,hr,hc,msg.region));
       toast(hintKindLabel(msg.kind)+"（相手からのヒント）",true);
+      break;
+    }
+    case "hintCells": {
+      if(["point","here","no"].indexOf(msg.kind)<0) break;
+      var cells=validHintCells(msg.cells);
+      if(!cells) break;
+      applyHintCells(msg.kind,cells);
+      toast(hintKindLabel(msg.kind)+" "+cells.length+"マス（相手からのヒント）",true);
+      break;
+    }
+    case "hintCancel": {
+      var cancelCells=validHintCells(msg.cells);
+      if(cancelCells){
+        clearHintCells(cancelCells);
+      }else if(["point","here","no","row","col","region"].indexOf(msg.kind)>=0){
+        var cr=Math.floor(Number(msg.r)), cc=Math.floor(Number(msg.c));
+        if(cr>=0&&cr<SIZE&&cc>=0&&cc<SIZE){
+          clearHintCells(hintCellsFor(msg.kind,cr,cc,msg.region));
+        }
+      }else{
+        delete hintMarks[msg.r+","+msg.c];
+        renderBoard();
+      }
+      toast("ヒントが取り消されたよ",true);
+      break;
+    }
+    case "stamp":
+      if(STAMPS.indexOf(msg.text)>=0) showStampPop(msg.text,"相手から");
+      break;
+    case "timedQueue":
+      if(app.mode==="race") applyTimedQueue(msg);
       break;
     case "hintMsg":
       toast("💡 "+String(msg.text||"").slice(0,80),true);
@@ -1010,7 +1247,7 @@ function handleNetMessage(msg,via){
       flashHintTools();
       break;
     case "cursor":
-      cursorCell={r:msg.r,c:msg.c}; cursorUntil=nowMs()+1600;
+      cursorCell={r:msg.r,c:msg.c}; cursorUntil=nowMs()+2600;
       renderBoard();
       break;
     case "start":
@@ -1025,7 +1262,9 @@ function handleNetMessage(msg,via){
   }
 }
 function hintKindLabel(kind){
-  return kind==="here"?"◎ ここにいるよ":kind==="no"?"✕ ここは違う":"👉 ここ見て";
+  return kind==="here"?"◎ ここにいるよ":kind==="no"?"✕ ここは違う":
+    kind==="row"?"↔ この行を見て":kind==="col"?"↕ この列を見て":
+    kind==="region"?"🎨 この色を見て":"👉 ここ見て";
 }
 
 function onConnected(){
@@ -1040,10 +1279,11 @@ function onConnected(){
 
 /* ================= 盤面の配布・適用 ================= */
 function hostNewPuzzle(isRematch){
+  if(isTimed()){ hostStartTimed(); return; }
   setBanner("盤面を生成中…");
   /* 生成でUIを固めないよう少し待つ */
   setTimeout(function(){
-    var p=generatePuzzle();
+    var p=generatePuzzle(app.difficulty,1200);
     game.puzzleId++;
     var enc=encodePuzzle(p);
     var msg={t:"puzzle",puzzleId:game.puzzleId,region:enc.region,solution:enc.solution};
@@ -1068,8 +1308,10 @@ function applyPuzzle(msg){
   game.lives=MAX_LIVES; game.gameOver=false; game.cleared=false;
   game.lastMistake=null; game.wrongFlash={}; game.mistakes=0;
   game.clearMs=null; game.startAtLocal=null; game.result=null;
-  opp={placed:0,lives:MAX_LIVES,mistakes:0,status:"waiting",clearMs:null,xCount:0};
-  hintMarks={}; cursorCell=null;
+  opp=freshOpp();
+  timed.active=false; timed.finished=false; timed.result=null;
+  clearTimeout(timed.nextTimer); clearTimeout(timed.endTimer); clearTimeout(timed.decideTimer);
+  hintMarks={}; cursorCell=null; lastSentHint=null; updateHintCancelBtn();
   buildBoard();
   if(app.mode==="race"&&!app.solo){
     game.locked=true;
@@ -1130,6 +1372,178 @@ function scheduleRaceStart(startAtHost,puzzleId){
   })();
 }
 
+/* ================= 3分タイムアタック =================
+   ホストが盤面キュー（10面）をまとめて生成して配るので、両者はまったく同じ
+   盤面を同じ順序で解く。クリア／ゲームオーバーで即次の面へ進むため、
+   進行中に通信待ちは発生しない。 */
+function hostStartTimed(){
+  var sessionId=++game.puzzleId;
+  var token=++timed.genToken;
+  timed.sessionId=sessionId;
+  timed.active=false; timed.finished=false; timed.result=null;
+  clearTimeout(timed.nextTimer); clearTimeout(timed.endTimer); clearTimeout(timed.decideTimer);
+  game.locked=true;
+  $("board").classList.add("blurred");
+  $("lockedOverlay").classList.add("active");
+  $("lockedNote").textContent="盤面を準備中…";
+  setBanner("3分タイムアタックの盤面を準備中… 0/"+TIMED_BOARDS+"面");
+  var boards=[];
+  var budget=app.difficulty==="hard"?800:900;
+  (function genNext(){
+    if(token!==timed.genToken||!app.connected||app.screen!=="game") return;
+    if(boards.length<TIMED_BOARDS){
+      var p=generatePuzzle(app.difficulty,budget);
+      boards.push(encodePuzzle(p));
+      setBanner("3分タイムアタックの盤面を準備中… "+boards.length+"/"+TIMED_BOARDS+"面");
+      setTimeout(genNext,10);
+      return;
+    }
+    var msg={t:"timedQueue",sessionId:sessionId,boards:boards,
+             startAtHost:nowMs()+3400,difficulty:app.difficulty};
+    applyTimedQueue(msg);
+    netSend(msg);
+  })();
+}
+function applyTimedQueue(msg){
+  if(!msg||!Array.isArray(msg.boards)||msg.boards.length===0) return;
+  for(var i=0;i<msg.boards.length;i++){
+    var b=msg.boards[i];
+    if(!b||typeof b.region!=="string"||typeof b.solution!=="string"||
+       b.region.length!==SIZE*SIZE||b.solution.length!==SIZE*SIZE) return;
+  }
+  if(msg.difficulty==="hard"||msg.difficulty==="normal") app.difficulty=msg.difficulty;
+  app.raceType="timed";
+  timed.sessionId=msg.sessionId;
+  timed.queue=msg.boards;
+  timed.index=0; timed.clears=0; timed.totalMistakes=0;
+  timed.active=false; timed.finished=false; timed.result=null; timed.exhausted=false;
+  timed.endAtLocal=null;
+  clearTimeout(timed.nextTimer); clearTimeout(timed.endTimer); clearTimeout(timed.decideTimer);
+  game.puzzleId=msg.sessionId;
+  opp=freshOpp();
+  applyTimedBoard(0,false);
+  scheduleTimedStart(msg.startAtHost,msg.sessionId);
+  updateConnUI();
+}
+function applyTimedBoard(index,playing){
+  var p=decodePuzzle(timed.queue[index]);
+  game.regionGrid=p.regGrid; game.solutionGrid=p.sol;
+  game.stateGrid=emptyState();
+  game.lives=MAX_LIVES; game.gameOver=false; game.cleared=false;
+  game.lastMistake=null; game.wrongFlash={}; game.mistakes=0;
+  game.clearMs=null; game.result=null;
+  game.locked=!playing;
+  hintMarks={}; cursorCell=null;
+  clearPendingTap();
+  buildBoard();
+  $("stampOverlay").classList.remove("active");
+  if(playing){
+    $("board").classList.remove("blurred");
+    $("lockedOverlay").classList.remove("active");
+  }else{
+    $("board").classList.add("blurred");
+    $("lockedOverlay").classList.add("active");
+    $("lockedNote").textContent="まもなくスタート…";
+  }
+  updateGameUI();
+  if(playing){
+    setBanner((index+1)+"面目！クリアしたらすぐ次の面へ（現在 "+timed.clears+"面クリア）");
+  }
+}
+function scheduleTimedStart(startAtHost,sessionId){
+  var startAtLocal=app.isHost?startAtHost:startAtHost-app.clockOffset;
+  game.startAtLocal=startAtLocal;
+  timed.endAtLocal=startAtLocal+TIMED_MS;
+  game.locked=true;
+  $("lockedOverlay").classList.remove("active");
+  setBanner("3分タイムアタック！制限時間内に何面クリアできるか勝負。クリアしたら即次の面へ");
+  var lastShown=null;
+  (function tick(){
+    if(sessionId!==timed.sessionId||timed.finished) return;
+    var remain=startAtLocal-nowMs();
+    if(remain>0){
+      var n=Math.ceil(remain/1000);
+      if(n!==lastShown){
+        lastShown=n;
+        $("countOverlay").classList.add("active");
+        var el=$("countNum"); el.textContent=n;
+        el.style.animation="none"; void el.offsetWidth; el.style.animation="";
+      }
+      requestAnimationFrame(tick);
+    }else{
+      $("countOverlay").classList.add("active");
+      var el2=$("countNum"); el2.textContent="GO!";
+      el2.style.animation="none"; void el2.offsetWidth; el2.style.animation="";
+      $("board").classList.remove("blurred");
+      timed.active=true;
+      game.locked=false;
+      setBanner("スタート！1面目を解こう（クリアしたら即次の面へ）");
+      sendProgress();
+      setTimeout(function(){$("countOverlay").classList.remove("active");},650);
+      clearTimeout(timed.endTimer);
+      timed.endTimer=setTimeout(finishTimed,Math.max(0,timed.endAtLocal-nowMs()));
+    }
+  })();
+}
+function timedNextBoard(delayMs){
+  clearTimeout(timed.nextTimer);
+  timed.nextTimer=setTimeout(function(){
+    if(!timed.active||timed.finished) return;
+    if(timed.index+1>=timed.queue.length){
+      timed.exhausted=true;
+      game.locked=true;
+      setBanner("全"+timed.queue.length+"面を解き切った！タイムアップまで待ってね","clear");
+      sendProgress();
+      return;
+    }
+    timed.index++;
+    applyTimedBoard(timed.index,true);
+    sendProgress();
+  },delayMs);
+}
+function finishTimed(){
+  if(timed.finished||!isTimed()) return;
+  if(timed.endAtLocal&&nowMs()<timed.endAtLocal-50){
+    clearTimeout(timed.endTimer);
+    timed.endTimer=setTimeout(finishTimed,timed.endAtLocal-nowMs());
+    return;
+  }
+  timed.finished=true;
+  timed.active=false;
+  game.locked=true;
+  clearTimeout(timed.nextTimer);
+  $("countOverlay").classList.add("active");
+  var el=$("countNum"); el.textContent="終了！";
+  el.style.animation="none"; void el.offsetWidth; el.style.animation="";
+  setTimeout(function(){$("countOverlay").classList.remove("active");},1000);
+  $("timerPill").textContent="⏱ 残り 0:00.0";
+  $("timerPill").classList.remove("urgent");
+  setBanner("タイムアップ！結果を集計中…");
+  sendProgress();
+  setTimeout(sendProgress,600);
+  if(opp.status==="finished"){
+    decideTimed();
+  }else{
+    /* 相手の最終報告が届かなければ、最後に受け取った進捗で判定する */
+    clearTimeout(timed.decideTimer);
+    timed.decideTimer=setTimeout(decideTimed,3000);
+  }
+  updateGameUI();
+}
+function decideTimed(){
+  if(timed.result||!timed.finished) return;
+  clearTimeout(timed.decideTimer);
+  var result;
+  if(timed.clears!==opp.clears) result=timed.clears>opp.clears?"win":"lose";
+  else if(timed.totalMistakes!==opp.totalMistakes) result=timed.totalMistakes<opp.totalMistakes?"win":"lose";
+  else result="draw";
+  timed.result=result;
+  game.result=result;
+  recordMatch("timed-"+timed.sessionId,result);
+  updateGameUI();
+  showEndBanner();
+}
+
 /* ================= 状態送信 ================= */
 function sendMirrorState(){
   if(app.solo||app.mode!=="hint"||app.myRole!=="solver") return;
@@ -1155,6 +1569,10 @@ function applyMirrorState(msg){
   }
 }
 function myStatus(){
+  if(isTimed()){
+    if(timed.finished) return "finished";
+    return timed.active?"playing":"waiting";
+  }
   if(game.cleared) return "cleared";
   if(game.gameOver) return "gameover";
   if(game.locked) return "waiting";
@@ -1163,7 +1581,8 @@ function myStatus(){
 function sendProgress(){
   if(app.solo||app.mode!=="race") return;
   netSend({t:"progress",puzzleId:game.puzzleId,placed:placedCount(),lives:game.lives,
-           mistakes:game.mistakes,status:myStatus(),clearMs:game.clearMs,xCount:xCount()});
+           mistakes:game.mistakes,status:myStatus(),clearMs:game.clearMs,xCount:xCount(),
+           clears:timed.clears,boardIndex:timed.index,totalMistakes:timed.totalMistakes});
 }
 function applyOppProgress(msg){
   if(msg.puzzleId!==game.puzzleId) return;
@@ -1175,12 +1594,19 @@ function applyOppProgress(msg){
        mistakes:Math.max(0,num(msg.mistakes,0)),
        status:msg.status,
        clearMs:msg.clearMs==null?null:Math.max(0,num(msg.clearMs,0)),
-       xCount:Math.max(0,num(msg.xCount,0))};
+       xCount:Math.max(0,num(msg.xCount,0)),
+       clears:clamp(num(msg.clears,0),0,99),
+       boardIndex:clamp(num(msg.boardIndex,0),0,99),
+       totalMistakes:Math.max(0,num(msg.totalMistakes,0))};
   updateVsUI();
-  checkRaceResult();
+  if(isTimed()){
+    if(timed.finished&&opp.status==="finished") decideTimed();
+  }else{
+    checkRaceResult();
+  }
 }
 function checkRaceResult(){
-  if(app.mode!=="race"||game.result) return;
+  if(app.mode!=="race"||isTimed()||game.result) return;
   var me=myStatus(), op=opp.status;
   if(me==="cleared"&&op!=="cleared"){
     /* 相手が先にクリア済みならapply側で確定しているはず */
@@ -1192,16 +1618,19 @@ function checkRaceResult(){
   }else if(op==="gameover"&&me!=="gameover"){
     game.result="win";
   }else if(me==="cleared"&&op==="cleared"){
-    game.result=(game.clearMs<=opp.clearMs)?"win":"lose";
+    game.result=game.clearMs===opp.clearMs?"draw":(game.clearMs<opp.clearMs?"win":"lose");
   }else if(me==="gameover"&&op==="gameover"){
-    game.result=placedCount()>=opp.placed?"win":"lose";
+    game.result=placedCount()===opp.placed?"draw":(placedCount()>opp.placed?"win":"lose");
   }
-  if(game.result) updateGameUI();
+  if(game.result){
+    recordMatch("single-"+game.puzzleId,game.result);
+    updateGameUI();
+  }
 }
 function afterLocalChange(){
   updateGameUI();
   if(app.mode==="hint") sendMirrorState();
-  if(app.mode==="race"){ sendProgress(); checkRaceResult(); }
+  if(app.mode==="race"){ sendProgress(); if(!isTimed()) checkRaceResult(); }
 }
 
 /* ================= 盤面描画 ================= */
@@ -1260,9 +1689,14 @@ function renderBoard(){
     cell.classList.toggle("hint-point",hintOn&&mark.kind==="point");
     cell.classList.toggle("hint-here",hintOn&&mark.kind==="here");
     cell.classList.toggle("hint-no",hintOn&&mark.kind==="no");
+    cell.classList.toggle("hint-row",hintOn&&mark.kind==="row");
+    cell.classList.toggle("hint-col",hintOn&&mark.kind==="col");
+    cell.classList.toggle("hint-region",hintOn&&mark.kind==="region");
     if(hintOn){
       cell.querySelector(".h-badge").textContent=
-        mark.kind==="here"?"◎":mark.kind==="no"?"✕":"👉";
+        mark.kind==="here"?"◎":mark.kind==="no"?"✕":
+        mark.kind==="row"?"行":mark.kind==="col"?"列":
+        mark.kind==="region"?"色":"👉";
     }
     cell.classList.toggle("cursor-here",
       !!cursorCell&&cursorUntil>t&&cursorCell.r===r&&cursorCell.c===c);
@@ -1273,11 +1707,99 @@ function showHintMark(r,c,kind){
   renderBoard();
   setTimeout(renderBoard,6100);
 }
+/* 範囲ヒント（行／列／色まるごと）と、なぞり複数マスの強調 */
+function hintCellsFor(kind,r,c,region){
+  var cells=[], i, j;
+  if(kind==="row"){ for(i=0;i<SIZE;i++) cells.push([r,i]); }
+  else if(kind==="col"){ for(i=0;i<SIZE;i++) cells.push([i,c]); }
+  else if(kind==="region"&&game.regionGrid){
+    for(i=0;i<SIZE;i++)for(j=0;j<SIZE;j++){
+      if(game.regionGrid[i][j]===region) cells.push([i,j]);
+    }
+  }else{
+    cells.push([r,c]);
+  }
+  return cells;
+}
+function applyHintCells(kind,cells){
+  var until=nowMs()+6000;
+  cells.forEach(function(cell){
+    hintMarks[cell[0]+","+cell[1]]={kind:kind,until:until};
+  });
+  renderBoard();
+  setTimeout(renderBoard,6100);
+}
+function clearHintCells(cells){
+  cells.forEach(function(cell){ delete hintMarks[cell[0]+","+cell[1]]; });
+  renderBoard();
+}
+function validHintCells(cells){
+  if(!Array.isArray(cells)||cells.length===0||cells.length>SIZE*SIZE) return null;
+  var out=[];
+  for(var i=0;i<cells.length;i++){
+    var cell=cells[i];
+    if(!Array.isArray(cell)) return null;
+    var r=Number(cell[0]), c=Number(cell[1]);
+    if(!isFinite(r)||!isFinite(c)||r<0||r>=SIZE||c<0||c>=SIZE) return null;
+    out.push([Math.floor(r),Math.floor(c)]);
+  }
+  return out;
+}
 
 /* ================= 入力（元ゲーム準拠） ================= */
 var pointerDownPos=null, pointerDownCell=null, isDragging=false, movedBeyond=false;
+var lastTouchCell=null;
 var dragTarget=2, draggedCells={}, pendingTapTimer=null, pendingTapCell=null;
 var lastTapTime=0, lastTapKey="", lastCursorSent=0;
+var hintDrag=null;           // ヒント役のなぞり指定中 {kind,cells,list}
+
+function hintKeyOf(kind,cells){
+  return kind+"|"+cells.map(function(cell){return cell[0]+","+cell[1];}).sort().join(";");
+}
+function sendHint(kind,cells,r,c,region){
+  var key=hintKeyOf(kind,cells);
+  if(lastSentHint&&lastSentHint.key===key){
+    cancelLastHint();
+    return;
+  }
+  if(kind==="row"||kind==="col"||kind==="region"){
+    netSend({t:"hint",r:r,c:c,kind:kind,region:region});
+  }else if(cells.length===1){
+    netSend({t:"hint",r:cells[0][0],c:cells[0][1],kind:kind});
+  }else{
+    netSend({t:"hintCells",kind:kind,cells:cells});
+  }
+  applyHintCells(kind,cells);
+  lastSentHint={kind:kind,cells:cells,r:r,c:c,region:region,key:key};
+  updateHintCancelBtn();
+  (function(sent){
+    setTimeout(function(){
+      if(lastSentHint===sent){ lastSentHint=null; updateHintCancelBtn(); }
+    },6100);
+  })(lastSentHint);
+  toast(hintKindLabel(kind)+(cells.length>1?" "+cells.length+"マス":"")+
+        " を送ったよ（もう一度同じ指定で取り消し）");
+}
+function addHintDragCell(r,c){
+  if(!hintDrag) return;
+  var key=r+","+c;
+  if(hintDrag.cells[key]) return;
+  hintDrag.cells[key]=true;
+  hintDrag.list.push([r,c]);
+  /* なぞっている間、自分の画面でもプレビュー表示 */
+  hintMarks[key]={kind:hintDrag.kind,until:nowMs()+6000};
+  renderBoard();
+}
+function finishHintDrag(send){
+  if(!hintDrag) return;
+  var drag=hintDrag;
+  hintDrag=null;
+  if(!send||drag.list.length===0){
+    clearHintCells(drag.list);
+    return;
+  }
+  sendHint(drag.kind,drag.list,drag.list[0][0],drag.list[0][1],null);
+}
 
 function clearPendingTap(){
   if(pendingTapTimer!==null){clearTimeout(pendingTapTimer);pendingTapTimer=null;}
@@ -1286,17 +1808,24 @@ function clearPendingTap(){
 function onCellPointerDown(e,r,c){
   if(e.cancelable) e.preventDefault();
   sendCursor(r,c);
-  /* ヒント役: タップでヒント送信 */
+  /* ヒント役: 種類は盤面上の大きなボタンで事前に選ぶ。
+     行／列／色はタップで即送信。マス指定はタップでも、なぞって複数マスでもOK
+     （指を離した時点でまとめて送信）。同じ指定をもう一度すると取り消し */
   if(!app.solo&&app.mode==="hint"&&app.myRole==="hinter"){
     if(!app.connected){toast("まだ相手とつながっていないよ");return;}
-    netSend({t:"hint",r:r,c:c,kind:hintKind});
-    showHintMark(r,c,hintKind);
-    toast(hintKindLabel(hintKind)+" を送ったよ");
+    if(hintKind==="row"||hintKind==="col"||hintKind==="region"){
+      var region=game.regionGrid?game.regionGrid[r][c]:null;
+      sendHint(hintKind,hintCellsFor(hintKind,r,c,region),r,c,region);
+      return;
+    }
+    hintDrag={kind:hintKind,cells:{},list:[]};
+    addHintDragCell(r,c);
     return;
   }
   if(!canPlay()) return;
   pointerDownPos={x:e.clientX,y:e.clientY};
   pointerDownCell={r:r,c:c};
+  lastTouchCell={r:r,c:c};
   movedBeyond=false; isDragging=false; draggedCells={};
 }
 function sendCursor(r,c){
@@ -1307,6 +1836,12 @@ function sendCursor(r,c){
   netSend({t:"cursor",r:r,c:c});
 }
 document.addEventListener("pointermove",function(e){
+  if(hintDrag){
+    var hel=document.elementFromPoint(e.clientX,e.clientY);
+    var hcell=hel&&hel.closest?hel.closest(".cell"):null;
+    if(hcell) addHintDragCell(Number(hcell.dataset.r),Number(hcell.dataset.c));
+    return;
+  }
   if(!pointerDownPos||!pointerDownCell||!canPlay()) return;
   var dx=e.clientX-pointerDownPos.x, dy=e.clientY-pointerDownPos.y;
   if(!movedBeyond&&dx*dx+dy*dy>64){
@@ -1323,6 +1858,7 @@ document.addEventListener("pointermove",function(e){
     var cellEl=el&&el.closest?el.closest(".cell"):null;
     if(cellEl){
       var r=Number(cellEl.dataset.r), c=Number(cellEl.dataset.c);
+      lastTouchCell={r:r,c:c};
       sendCursor(r,c);
       applyDragCell(r,c);
     }
@@ -1338,7 +1874,11 @@ function applyDragCell(r,c){
     afterLocalChange();
   }
 }
-function finishPointer(){
+function finishPointer(e){
+  if(hintDrag){
+    finishHintDrag(!e||e.type!=="pointercancel");
+    return;
+  }
   if(!pointerDownCell) return;
   var cell=pointerDownCell, wasDragging=isDragging, moved=movedBeyond;
   pointerDownPos=null; pointerDownCell=null; isDragging=false; movedBeyond=false; draggedCells={};
@@ -1376,15 +1916,25 @@ function toggleRadenAt(r,c){
       game.cleared=true;
       game.clearMs=game.startAtLocal?Math.max(0,nowMs()-game.startAtLocal):null;
       $("stampOverlay").classList.add("active");
+      if(isTimed()&&timed.active){
+        timed.clears++;
+        setBanner("🎉 "+(timed.index+1)+"面目クリア！（通算 "+timed.clears+"面）次の面へ…","clear");
+        timedNextBoard(750);
+      }
     }
   }else{
     game.lives=Math.max(0,game.lives-1);
     game.mistakes++;
+    if(isTimed()&&timed.active) timed.totalMistakes++;
     game.wrongFlash[r+","+c]=true;
     setTimeout(function(){delete game.wrongFlash[r+","+c];renderBoard();},380);
     if(game.lives<=0){
       game.gameOver=true;
       game.lastMistake={r:r,c:c};
+      if(isTimed()&&timed.active){
+        setBanner("🍶 "+(timed.index+1)+"面目はゲームオーバー…次の面へ","gameover");
+        timedNextBoard(1500);
+      }
     }
   }
   afterLocalChange();
@@ -1409,6 +1959,19 @@ function updateGameUI(){
   }
 }
 function showEndBanner(){
+  if(isTimed()){
+    if(!timed.result) return; /* 面ごとのクリア表示はそのまま */
+    var td="自分 "+timed.clears+"面クリア・ミス"+timed.totalMistakes+
+           "　/　相手 "+opp.clears+"面クリア・ミス"+opp.totalMistakes;
+    if(timed.result==="win"){
+      setBanner("🏆 勝ち！　"+td+"　｜　"+recordText(),"win",true);
+    }else if(timed.result==="lose"){
+      setBanner("相手の勝ち…　"+td+"　｜　"+recordText(),"gameover",true);
+    }else{
+      setBanner("引き分け！　"+td+"　｜　"+recordText(),"clear",true);
+    }
+    return;
+  }
   if(app.mode==="race"&&!app.solo){
     var myT=game.clearMs!=null?fmtTime(game.clearMs):null;
     var opT=opp.clearMs!=null?fmtTime(opp.clearMs):null;
@@ -1416,9 +1979,11 @@ function showEndBanner(){
     detail.push("自分 "+(myT?"クリア "+myT:placedCount()+"/8人・ミス"+game.mistakes));
     detail.push("相手 "+(opT?"クリア "+opT:opp.placed+"/8人・ミス"+opp.mistakes));
     if(game.result==="win"){
-      setBanner("🏆 勝ち！　"+detail.join("　/　"),"win",true);
+      setBanner("🏆 勝ち！　"+detail.join("　/　")+"　｜　"+recordText(),"win",true);
     }else if(game.result==="lose"){
-      setBanner("相手の勝ち…　"+detail.join("　/　"),"gameover",true);
+      setBanner("相手の勝ち…　"+detail.join("　/　")+"　｜　"+recordText(),"gameover",true);
+    }else if(game.result==="draw"){
+      setBanner("引き分け！　"+detail.join("　/　")+"　｜　"+recordText(),"clear",true);
     }else if(game.cleared){
       setBanner("🎉 クリア！タイム "+myT+"　相手の結果を待っています","clear",false);
     }else if(game.gameOver){
@@ -1449,7 +2014,9 @@ function setBanner(text,kind,withNext){
       btn.textContent="次の問題へ";
       btn.onclick=function(){ startSolo(); };
     }else if(app.mode==="race"){
-      btn.textContent=app.isHost?"もう一回対戦する":"もう一回（ホストにリクエスト）";
+      btn.textContent=isTimed()
+        ?(app.isHost?"もう一回タイムアタック":"もう一回（ホストにリクエスト）")
+        :(app.isHost?"もう一回対戦する":"もう一回（ホストにリクエスト）");
       btn.onclick=function(){
         if(app.isHost) hostNewPuzzle(true);
         else { netSend({t:"requestNew"}); toast("ホストにリクエストを送ったよ"); }
@@ -1475,6 +2042,25 @@ function updateVsUI(){
   $("vsCard").classList.toggle("hidden",!show);
   $("vsSpacer").classList.toggle("hidden",!show);
   if(!show) return;
+  $("vsCard").classList.toggle("timed",isTimed());
+  $("recordLine").textContent=recordText();
+  if(isTimed()){
+    /* バーは現在の面の進み具合、数字でクリア面数・現在面・ミスを表示 */
+    $("myFill").style.width=(placedCount()/SIZE*100)+"%";
+    $("oppFill").style.width=(opp.placed/SIZE*100)+"%";
+    $("myMeta").textContent=timed.clears+"面・"+(timed.index+1)+"面目 "+placedCount()+"/8・ミス"+timed.totalMistakes;
+    $("oppMeta").textContent=opp.clears+"面・"+(opp.boardIndex+1)+"面目 "+opp.placed+"/8・ミス"+opp.totalMistakes;
+    var ts;
+    if(timed.result==="win") ts="結果：<b>自分の勝ち！</b>（"+timed.clears+"面 vs "+opp.clears+"面）";
+    else if(timed.result==="lose") ts="結果：<b>相手の勝ち</b>（"+timed.clears+"面 vs "+opp.clears+"面）";
+    else if(timed.result==="draw") ts="結果：<b>引き分け</b>（"+timed.clears+"面・ミス"+timed.totalMistakes+"で並んだ）";
+    else if(timed.finished) ts="タイムアップ。相手の最終結果を待っています…";
+    else if(opp.status==="finished") ts="相手は終了（<b>"+opp.clears+"面クリア</b>・ミス"+opp.totalMistakes+"）";
+    else if(opp.status==="playing") ts="相手は <b>"+opp.clears+"面クリア</b>・"+(opp.boardIndex+1)+"面目 "+opp.placed+"人発見・ミス"+opp.totalMistakes+"回";
+    else ts="相手のクリア面数と進捗はここにリアルタイムで出るよ（場所は見えない）";
+    $("vsStatus").innerHTML=ts;
+    return;
+  }
   $("myFill").style.width=(placedCount()/SIZE*100)+"%";
   $("oppFill").style.width=(opp.placed/SIZE*100)+"%";
   $("myMeta").textContent=placedCount()+"/8 "+livesStr(game.lives)+(game.clearMs!=null?" "+fmtTime(game.clearMs):"");
@@ -1503,15 +2089,22 @@ function updateConnUI(){
   var role=$("rolePill");
   if(!app.solo&&app.screen==="game"){
     role.classList.remove("hidden");
-    role.textContent=app.mode==="race"?"🏁 競争モード":
-      (app.myRole==="solver"?"🧩 解く人":"💡 ヒント役");
+    var diffLabel=app.difficulty==="hard"?"・ハード":"・ふつう";
+    role.textContent=(app.mode==="race"
+      ?(app.raceType==="timed"?"⏱ 3分タイムアタック":"🏁 競争モード（1面）")
+      :(app.myRole==="solver"?"🧩 解く人":"💡 ヒント役"))+diffLabel;
   }else{
     role.classList.add("hidden");
   }
-  $("hintTools").classList.toggle("hidden",
-    !(app.screen==="game"&&!app.solo&&app.mode==="hint"&&app.myRole==="hinter"));
+  var isHinter=app.screen==="game"&&!app.solo&&app.mode==="hint"&&app.myRole==="hinter";
+  $("hintTools").classList.toggle("hidden",!isHinter);
+  $("hintKindBar").classList.toggle("hidden",!isHinter);
+  $("hintKindSpacer").classList.toggle("hidden",!isHinter);
   $("solverTools").classList.toggle("hidden",
     !(app.screen==="game"&&!app.solo&&app.mode==="hint"&&app.myRole==="solver"));
+  var showStamp=app.screen==="game"&&!app.solo;
+  $("stampCard").classList.toggle("hidden",!showStamp);
+  $("stampSpacer").classList.toggle("hidden",!showStamp);
   updateVsUI();
 }
 function flashHintTools(){
@@ -1522,12 +2115,23 @@ function flashHintTools(){
 /* タイマー表示ループ */
 setInterval(function(){
   if(app.screen!=="game"||app.solo) return;
-  if(game.startAtLocal&&!game.cleared&&!game.gameOver){
+  if(isTimed()){
+    if(timed.endAtLocal&&!timed.finished){
+      var remain=Math.min(TIMED_MS,Math.max(0,timed.endAtLocal-nowMs()));
+      $("timerPill").textContent="⏱ 残り "+fmtTime(remain);
+      $("timerPill").classList.toggle("urgent",timed.active&&remain<30000);
+      if(timed.active&&remain<=0) finishTimed();
+    }
+  }else if(game.startAtLocal&&!game.cleared&&!game.gameOver){
     $("timerPill").textContent="⏱ "+fmtTime(elapsedMs());
   }else if(game.clearMs!=null){
     $("timerPill").textContent="⏱ "+fmtTime(game.clearMs);
   }else if(app.mode==="hint"){
     $("timerPill").textContent="⏱ "+fmtTime(elapsedMs());
+  }
+  /* 解く側が触り続けている間、カーソル位置を送り続けてヒント役画面で目立たせる */
+  if(pointerDownCell&&lastTouchCell&&app.mode==="hint"&&app.myRole==="solver"){
+    sendCursor(lastTouchCell.r,lastTouchCell.c);
   }
   /* ヒントマーカー・カーソルの期限切れ反映（軽量） */
   if(cursorCell&&cursorUntil<nowMs()){cursorCell=null;renderBoard();}
@@ -1560,15 +2164,21 @@ function leaveToLobby(){
   if(app.connected) netSend({t:"bye"});
   teardownNet();
   app.solo=false;
+  timed.genToken++;
+  timed.active=false; timed.finished=false;
+  clearTimeout(timed.nextTimer); clearTimeout(timed.endTimer); clearTimeout(timed.decideTimer);
+  resetRecord();
   showLobby();
 }
 function startSolo(){
   teardownNet();
   app.solo=true; app.mode="solo"; app.myRole="solver"; app.isHost=true;
+  app.difficulty=lobbyDifficulty;
+  timed.active=false; timed.finished=false;
   showGame();
   setBanner("盤面を生成中…");
   setTimeout(function(){
-    var p=generatePuzzle();
+    var p=generatePuzzle(app.difficulty,1200);
     game.puzzleId++;
     applyPuzzle({puzzleId:game.puzzleId,region:encodePuzzle(p).region,solution:encodePuzzle(p).solution});
     game.locked=false;
@@ -1577,23 +2187,41 @@ function startSolo(){
   },30);
 }
 
-var lobbyMode="hint", lobbyRole="solver";
+var lobbyMode="hint", lobbyRole="solver", lobbyRaceType="single", lobbyDifficulty="normal";
 function refreshLobbySelection(){
   $("modeHintBtn").classList.toggle("selected",lobbyMode==="hint");
   $("modeRaceBtn").classList.toggle("selected",lobbyMode==="race");
   $("roleSegWrap").classList.toggle("hidden",lobbyMode!=="hint");
+  $("raceSegWrap").classList.toggle("hidden",lobbyMode!=="race");
   $("roleSolverBtn").classList.toggle("selected",lobbyRole==="solver");
   $("roleHinterBtn").classList.toggle("selected",lobbyRole==="hinter");
+  $("raceSingleBtn").classList.toggle("selected",lobbyRaceType==="single");
+  $("raceTimedBtn").classList.toggle("selected",lobbyRaceType==="timed");
+  $("raceDesc").textContent=lobbyRaceType==="timed"
+    ?"3分間で何面クリアできるか勝負。同じ盤面を同じ順序で解き、クリアしたら即次の面へ。同数ならミスが少ない方の勝ち"
+    :"同じ1面を同時に解いて、先にクリアした方の勝ち";
+  $("diffNormalBtn").classList.toggle("selected",lobbyDifficulty==="normal");
+  $("diffHardBtn").classList.toggle("selected",lobbyDifficulty==="hard");
+  $("diffDesc").textContent=lobbyDifficulty==="hard"
+    ?"小さい色領域が散らばり、最初に確定するマスが少なく推理の連鎖が長い盤面。答えは1通りだけ"
+    :"いつもの盤面。答えは1通りだけ";
 }
 $("modeHintBtn").addEventListener("click",function(){lobbyMode="hint";refreshLobbySelection();});
 $("modeRaceBtn").addEventListener("click",function(){lobbyMode="race";refreshLobbySelection();});
 $("roleSolverBtn").addEventListener("click",function(){lobbyRole="solver";refreshLobbySelection();});
 $("roleHinterBtn").addEventListener("click",function(){lobbyRole="hinter";refreshLobbySelection();});
+$("raceSingleBtn").addEventListener("click",function(){lobbyRaceType="single";refreshLobbySelection();});
+$("raceTimedBtn").addEventListener("click",function(){lobbyRaceType="timed";refreshLobbySelection();});
+$("diffNormalBtn").addEventListener("click",function(){lobbyDifficulty="normal";refreshLobbySelection();});
+$("diffHardBtn").addEventListener("click",function(){lobbyDifficulty="hard";refreshLobbySelection();});
 
 $("createRoomBtn").addEventListener("click",function(){
   $("lobbyError").classList.add("hidden");
   app.mode=lobbyMode;
+  app.raceType=lobbyRaceType;
+  app.difficulty=lobbyDifficulty;
   app.myRole=lobbyMode==="race"?"racer":lobbyRole;
+  resetRecord();
   hostRoom();
 });
 $("joinRoomBtn").addEventListener("click",function(){
@@ -1603,6 +2231,7 @@ $("joinRoomBtn").addEventListener("click",function(){
     return;
   }
   $("lobbyError").classList.add("hidden");
+  resetRecord();
   joinRoom(code);
 });
 $("joinCodeInput").addEventListener("keydown",function(e){
@@ -1631,19 +2260,40 @@ $("menuBtn").addEventListener("click",function(){
 });
 
 /* ヒントツール */
+function updateHintCancelBtn(){
+  var btn=$("hintCancelBtn");
+  if(btn) btn.disabled=!lastSentHint;
+}
+function cancelLastHint(){
+  if(!lastSentHint) return;
+  netSend({t:"hintCancel",kind:lastSentHint.kind,cells:lastSentHint.cells,
+           r:lastSentHint.r,c:lastSentHint.c,region:lastSentHint.region});
+  clearHintCells(lastSentHint.cells||[[lastSentHint.r,lastSentHint.c]]);
+  lastSentHint=null;
+  updateHintCancelBtn();
+  toast("ヒントを取り消したよ");
+}
+$("hintCancelBtn").addEventListener("click",function(){
+  if(document.activeElement) document.activeElement.blur();
+  cancelLastHint();
+});
 document.querySelectorAll(".hint-kind-btn").forEach(function(btn){
   btn.addEventListener("click",function(){
     hintKind=btn.dataset.kind;
     document.querySelectorAll(".hint-kind-btn").forEach(function(b){
       b.className="hint-kind-btn"+(b===btn?" selected-"+hintKind:"");
     });
+    if(document.activeElement) document.activeElement.blur();
   });
 });
 var presetRow=$("presetRow");
 PRESETS.forEach(function(text){
   var b=document.createElement("button");
+  b.type="button";
   b.className="preset-btn"; b.textContent=text;
   b.addEventListener("click",function(){
+    /* ワンタップ送信。キーボードを開かせない */
+    if(document.activeElement) document.activeElement.blur();
     netSend({t:"hintMsg",text:text});
     toast("💡「"+text+"」を送ったよ");
   });
@@ -1677,8 +2327,12 @@ function sendSolverMsg(text){
 var solverPresetRow=$("solverPresetRow");
 SOLVER_PRESETS.forEach(function(text){
   var b=document.createElement("button");
+  b.type="button";
   b.className="preset-btn"; b.textContent=text;
-  b.addEventListener("click",function(){ sendSolverMsg(text); });
+  b.addEventListener("click",function(){
+    if(document.activeElement) document.activeElement.blur();
+    sendSolverMsg(text);
+  });
   solverPresetRow.appendChild(b);
 });
 function sendSolverFreeMsg(){
@@ -1688,6 +2342,35 @@ function sendSolverFreeMsg(){
 }
 $("solverMsgSendBtn").addEventListener("click",sendSolverFreeMsg);
 $("solverMsgInput").addEventListener("keydown",function(e){if(e.key==="Enter")sendSolverFreeMsg();});
+
+/* スタンプ */
+var STAMPS=["はやい！","まけた…","つよい","もう少し！","ナイス","すごい！","がんばれ","らでん…？"];
+var stampPopTimer=null, lastStampSentAt=0;
+function showStampPop(text,fromLabel){
+  var pop=$("stampPop");
+  $("stampPopText").textContent=text;
+  $("stampPopFrom").textContent=fromLabel||"";
+  pop.classList.remove("hidden");
+  pop.style.animation="none"; void pop.offsetWidth; pop.style.animation="";
+  clearTimeout(stampPopTimer);
+  stampPopTimer=setTimeout(function(){pop.classList.add("hidden");},1700);
+}
+var stampRow=$("stampRow");
+STAMPS.forEach(function(text){
+  var b=document.createElement("button");
+  b.type="button";
+  b.className="preset-btn"; b.textContent=text;
+  b.addEventListener("click",function(){
+    if(document.activeElement) document.activeElement.blur();
+    if(!app.connected){toast("まだ相手とつながっていないよ");return;}
+    var t=nowMs();
+    if(t-lastStampSentAt<800) return;
+    lastStampSentAt=t;
+    netSend({t:"stamp",text:text});
+    showStampPop(text,"送信したよ");
+  });
+  stampRow.appendChild(b);
+});
 
 refreshLobbySelection();
 showLobby();
