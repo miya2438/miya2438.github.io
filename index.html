@@ -78,7 +78,7 @@
   .pill-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
   .pill{background:#fff;border:1px solid var(--border);border-radius:999px;padding:4px 12px;
     display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(90,55,40,.05);
-    font-size:.86rem;font-weight:800;min-height:32px}
+    font-size:.86rem;font-weight:800;min-height:32px;white-space:nowrap}
   .pill .lbl{font-size:.76rem;color:var(--sub)}
   .pill img{width:22px;height:22px;border-radius:50%;object-fit:cover}
   .treat{font-size:1.05rem;line-height:1;transition:opacity .2s,filter .2s}
@@ -86,7 +86,8 @@
   .conn-dot{width:9px;height:9px;border-radius:50%;background:#c9b8ac;flex-shrink:0}
   .conn-dot.on{background:var(--success);box-shadow:0 0 0 3px rgba(46,139,87,.18)}
   .conn-dot.warn{background:var(--hint)}
-  .timer-pill{font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace}
+  .timer-pill{font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace;
+    min-width:100px;justify-content:center}
 
   /* rules */
   .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--panel);
@@ -153,7 +154,9 @@
   /* message / banner */
   .banner{background:#fff;border:1px solid var(--border);border-radius:14px;padding:10px 12px;text-align:center;
     font-size:.84rem;font-weight:700;box-shadow:0 2px 8px rgba(90,55,40,.05);
-    display:flex;flex-direction:column;align-items:center;gap:8px;line-height:1.55}
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;line-height:1.55;
+    /* テキストが1行⇔2行で切り替わっても高さが変わらないよう2行分を確保 */
+    min-height:calc(2 * 1.55em + 22px)}
   .banner.clear{background:#ecfdf3;border-color:#86efac;color:var(--success)}
   .banner.gameover{background:#fef2f2;border-color:#fca5a5;color:var(--danger)}
   .banner.win{background:#fff7e0;border-color:#f4b942;color:#8a5a00}
@@ -198,14 +201,17 @@
   /* race opponent */
   .vs-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px 14px;
     box-shadow:0 4px 14px rgba(85,50,35,.06);display:flex;flex-direction:column;gap:8px}
-  .vs-row{display:flex;align-items:center;gap:9px;font-size:.84rem;font-weight:800}
+  .vs-row{display:flex;align-items:center;gap:9px;font-size:.84rem;font-weight:800;height:24px}
   .vs-row .who{width:64px;flex-shrink:0}
   .vs-bar{flex:1;height:14px;background:#f3e7dc;border-radius:999px;overflow:hidden}
   .vs-fill{height:100%;width:0%;border-radius:999px;transition:width .25s ease}
   .vs-fill.me{background:var(--success)}
   .vs-fill.opp{background:#f59e0b}
-  .vs-meta{font-variant-numeric:tabular-nums;font-size:.8rem;white-space:nowrap}
-  .vs-status{font-size:.74rem;font-weight:800;color:var(--sub);text-align:center}
+  .vs-meta{font-variant-numeric:tabular-nums;font-size:.8rem;white-space:nowrap;
+    min-width:10em;text-align:right}
+  .vs-status{font-size:.74rem;font-weight:800;color:var(--sub);text-align:center;line-height:1.45;
+    /* 進捗テキストの折り返し（1行⇔2行）でカード高さが変わらないよう2行分を確保 */
+    min-height:2.9em}
   .vs-status b{color:var(--text)}
 
   /* toast */
@@ -358,6 +364,11 @@
       <div class="toggle-row">
         <span>詰まったら声をかけてね</span>
         <button class="small-btn" id="hintRequestBtn">🙏 ヒントちょうだい</button>
+      </div>
+      <div class="preset-row" id="solverPresetRow"></div>
+      <div class="msg-row">
+        <input class="msg-input" id="solverMsgInput" maxlength="60" placeholder="ヒント役にメッセージを書く…" />
+        <button class="small-btn" id="solverMsgSendBtn">送る</button>
       </div>
     </div>
   </section>
@@ -991,6 +1002,9 @@ function handleNetMessage(msg,via){
     case "hintMsg":
       toast("💡 "+String(msg.text||"").slice(0,80),true);
       break;
+    case "solverMsg":
+      toast("🧩 "+String(msg.text||"").slice(0,80),true);
+      break;
     case "hintRequest":
       toast("🙏 相手がヒントを求めているよ！",true);
       flashHintTools();
@@ -1153,8 +1167,15 @@ function sendProgress(){
 }
 function applyOppProgress(msg){
   if(msg.puzzleId!==game.puzzleId) return;
-  opp={placed:msg.placed,lives:msg.lives,mistakes:msg.mistakes,
-       status:msg.status,clearMs:msg.clearMs,xCount:msg.xCount};
+  /* 相手から来た値は数値に強制してから使う（文字列混入によるHTML注入防止） */
+  function num(v,d){var n=Number(v);return isFinite(n)?n:d;}
+  function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v));}
+  opp={placed:clamp(num(msg.placed,0),0,SIZE),
+       lives:clamp(num(msg.lives,MAX_LIVES),0,MAX_LIVES),
+       mistakes:Math.max(0,num(msg.mistakes,0)),
+       status:msg.status,
+       clearMs:msg.clearMs==null?null:Math.max(0,num(msg.clearMs,0)),
+       xCount:Math.max(0,num(msg.xCount,0))};
   updateVsUI();
   checkRaceResult();
 }
@@ -1646,6 +1667,27 @@ $("hintRequestBtn").addEventListener("click",function(){
   netSend({t:"hintRequest"});
   toast("🙏 ヒントをお願いしたよ");
 });
+var SOLVER_PRESETS=["ここまで合ってる？","この色が分からない","あと何人？","ちょっと待って","分かったかも！","もう少し考えさせて"];
+function sendSolverMsg(text){
+  if(!app.connected){toast("まだ相手とつながっていないよ");return false;}
+  netSend({t:"solverMsg",text:text});
+  toast("🧩「"+text+"」を送ったよ");
+  return true;
+}
+var solverPresetRow=$("solverPresetRow");
+SOLVER_PRESETS.forEach(function(text){
+  var b=document.createElement("button");
+  b.className="preset-btn"; b.textContent=text;
+  b.addEventListener("click",function(){ sendSolverMsg(text); });
+  solverPresetRow.appendChild(b);
+});
+function sendSolverFreeMsg(){
+  var input=$("solverMsgInput"), text=input.value.trim();
+  if(!text) return;
+  if(sendSolverMsg(text)) input.value="";
+}
+$("solverMsgSendBtn").addEventListener("click",sendSolverFreeMsg);
+$("solverMsgInput").addEventListener("keydown",function(e){if(e.key==="Enter")sendSolverFreeMsg();});
 
 refreshLobbySelection();
 showLobby();
