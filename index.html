@@ -13,6 +13,7 @@
     --bg-top:#fbf5f0; --bg-bottom:#f6ede6; --panel:#fffaf6; --card:#ffffff;
     --border:#ead9cc; --text:#3b2f2f; --sub:#7d6b66; --danger:#e54838; --success:#2e8b57;
     --accent:#3b2f2f; --hint:#f59e0b; --hint2:#0ea5e9; --hint3:#e54838;
+    --hint-show:5s; /* ヒント表示の長さ（JSのHINT_SHOW_MSと合わせる） */
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{touch-action:manipulation}
@@ -143,23 +144,47 @@
     animation:cursorPulse .5s ease-in-out infinite alternate;z-index:4}
   @keyframes cursorPulse{from{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 5px rgba(59,47,47,.65)}
     to{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 8px var(--accent)}}
-  .cell .hint-marker{position:absolute;inset:1px;border-radius:6px;z-index:3;pointer-events:none;display:none;
-    align-items:flex-start;justify-content:flex-end}
-  .cell.hint-on .hint-marker{display:flex;animation:hintPulse .55s ease-in-out infinite alternate}
-  .hint-marker .h-badge{font-size:.62rem;font-weight:900;color:#fff;border-radius:0 5px 0 7px;padding:1px 5px;line-height:1.5}
-  .cell.hint-point .hint-marker{box-shadow:inset 0 0 0 4px var(--hint);background:rgba(245,158,11,.28)}
-  .cell.hint-point .h-badge{background:var(--hint)}
-  .cell.hint-here .hint-marker{box-shadow:inset 0 0 0 4px var(--success);background:rgba(46,139,87,.30)}
-  .cell.hint-here .h-badge{background:var(--success)}
-  .cell.hint-no .hint-marker{box-shadow:inset 0 0 0 4px var(--hint3);background:rgba(229,72,56,.26)}
-  .cell.hint-no .h-badge{background:var(--hint3)}
-  .cell.hint-row .hint-marker{box-shadow:inset 0 0 0 4px #7c3aed;background:rgba(124,58,237,.26)}
-  .cell.hint-row .h-badge{background:#7c3aed}
-  .cell.hint-col .hint-marker{box-shadow:inset 0 0 0 4px #0891b2;background:rgba(8,145,178,.26)}
-  .cell.hint-col .h-badge{background:#0891b2}
-  .cell.hint-region .hint-marker{box-shadow:inset 0 0 0 4px #db2777;background:rgba(219,39,119,.24)}
-  .cell.hint-region .h-badge{background:#db2777}
-  @keyframes hintPulse{from{opacity:.55}to{opacity:1}}
+  /* ヒント表示: マスは塗りつぶさず、縁取りが光ってマスが軽く弾み、
+     数秒かけて薄れて消える。盤面の色・✕・らでんはそのまま読める。
+     種類は縁取りの色と右上の小さなバッジで示す */
+  .cell.hint-point{--hint-ring:var(--hint)}
+  .cell.hint-here{--hint-ring:var(--success)}
+  .cell.hint-no{--hint-ring:var(--hint3)}
+  .cell.hint-row{--hint-ring:#7c3aed}
+  .cell.hint-col{--hint-ring:#0891b2}
+  .cell.hint-region{--hint-ring:#db2777}
+  .cell.hint-on{z-index:5;
+    box-shadow:0 0 0 2px #fff,0 0 10px 3px var(--hint-ring,#f59e0b);
+    box-shadow:0 0 0 2px #fff,0 0 10px 3px color-mix(in srgb,var(--hint-ring,#f59e0b) 65%,transparent);
+    animation:hintBounce .5s cubic-bezier(.22,1.4,.36,1) both,
+              hintOuterGlow var(--hint-show) ease both}
+  .cell .hint-marker{position:absolute;inset:0;border-radius:6px;z-index:3;pointer-events:none;display:none}
+  .cell.hint-on .hint-marker{display:block;
+    box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 5px var(--hint-ring,#f59e0b),
+               inset 0 0 8px 2px var(--hint-ring,#f59e0b);
+    box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 5px var(--hint-ring,#f59e0b),
+               inset 0 0 8px 2px color-mix(in srgb,var(--hint-ring,#f59e0b) 55%,transparent);
+    animation:hintGlow var(--hint-show) ease both;animation-delay:inherit}
+  .hint-marker .h-badge{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;
+    background:var(--hint-ring,#f59e0b);color:#fff;font-size:.58rem;font-weight:900;line-height:1;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1.5px #fff}
+  /* ヒント役がなぞっている間のプレビューは、弾みもフェードもなしで縁取りだけ出す */
+  .cell.hint-on.hint-preview{animation:none}
+  .cell.hint-on.hint-preview .hint-marker{animation:none;opacity:1}
+  @keyframes hintBounce{
+    0%{transform:scale(1)}35%{transform:scale(1.14)}60%{transform:scale(.97)}
+    80%{transform:scale(1.05)}100%{transform:scale(1)}}
+  @keyframes hintGlow{
+    0%{opacity:0}6%{opacity:1}78%{opacity:1}100%{opacity:0}}
+  @keyframes hintOuterGlow{
+    0%{box-shadow:0 0 0 2px rgba(255,255,255,0),0 0 0 0 transparent}
+    8%{box-shadow:0 0 0 2px #fff,0 0 12px 4px var(--hint-ring,#f59e0b);
+       box-shadow:0 0 0 2px #fff,0 0 12px 4px color-mix(in srgb,var(--hint-ring,#f59e0b) 70%,transparent)}
+    45%{box-shadow:0 0 0 2px #fff,0 0 7px 2px var(--hint-ring,#f59e0b);
+        box-shadow:0 0 0 2px #fff,0 0 7px 2px color-mix(in srgb,var(--hint-ring,#f59e0b) 55%,transparent)}
+    78%{box-shadow:0 0 0 2px #fff,0 0 10px 3px var(--hint-ring,#f59e0b);
+        box-shadow:0 0 0 2px #fff,0 0 10px 3px color-mix(in srgb,var(--hint-ring,#f59e0b) 65%,transparent)}
+    100%{box-shadow:0 0 0 2px rgba(255,255,255,0),0 0 0 0 transparent}}
   .board-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:15;
     background:rgba(255,250,246,.30);pointer-events:none;text-align:center}
   .board-overlay.active{display:flex}
@@ -297,7 +322,7 @@
   @keyframes stampPop{from{transform:translate(-50%,-50%) scale(.4) rotate(-6deg);opacity:0}
     to{transform:translate(-50%,-50%) scale(1) rotate(-2deg);opacity:1}}
   @media (prefers-reduced-motion:reduce){
-    .cell.hint-on .hint-marker,.count-num,.stamp-badge,.spinner{animation:none}
+    .cell.hint-on,.cell.hint-on .hint-marker,.count-num,.stamp-badge,.spinner{animation:none}
   }
 </style>
 </head>
@@ -480,7 +505,7 @@
     <!-- 解く人ツール -->
     <div class="tool-card hidden" id="solverTools">
       <div class="hint-legend">
-        <span class="lg-point">👉 ここ見て</span>
+        <span class="lg-point">！ ここ見て</span>
         <span class="lg-here">◎ ここにいるよ</span>
         <span class="lg-no">✕ ここは違う</span>
         <span class="lg-row">↔ 行</span>
@@ -496,6 +521,13 @@
         <input class="msg-input" id="solverMsgInput" maxlength="60" placeholder="ヒント役にメッセージを書く…" />
         <button class="small-btn" id="solverMsgSendBtn">送る</button>
       </div>
+    </div>
+
+    <!-- ひとり練習用: ヒント表示の見え方テスト -->
+    <div class="tool-card hidden" id="soloTools">
+      <h3>💡 ヒント表示テスト</h3>
+      <p class="desc">押すとランダムな数マスにヒント表示（縁取りが光って軽く弾み、数秒で消える）が出るよ。何度でも試せる。</p>
+      <button class="ghost-btn" id="hintTestBtn" type="button">ヒント表示テスト</button>
     </div>
   </section>
 </div>
@@ -863,6 +895,9 @@ function generateValidRadens(){
   return {sol:sol,targetCoords:targetCoords};
 }
 
+/* 各色は答えのマスを種に、上下左右に隣接するマスへだけ広がっていく。
+   残りのマスを埋めるときも割り当て済みの隣マスの色しか写さないので、
+   どの色も必ずつながった1つの領域になる（離れた同色の塊は作らない） */
 function generateClueRegions(targetCoords,capsIn){
   var shuffledRegs=shuffle(REGION_IDS);
   var grid=[]; for(var i=0;i<SIZE;i++) grid.push(Array(SIZE).fill(null));
@@ -878,7 +913,10 @@ function generateClueRegions(targetCoords,capsIn){
   while(unassigned>0&&guard<1500){
     guard++;
     var active=shuffle(shuffledRegs.filter(function(reg){return counts[reg]<targetCap[reg];}));
-    var pool=active.length?active:shuffle(shuffledRegs);
+    var capped=shuffle(shuffledRegs.filter(function(reg){return counts[reg]>=targetCap[reg];}));
+    /* 上限未満の領域を優先し、どれも広がれないときだけ上限超過を許して
+       残りを埋める（未割り当てのマスを残して後段で雑に埋めないため） */
+    var pool=active.concat(capped);
     var moved=false;
     for(var pi=0;pi<pool.length;pi++){
       var reg=pool[pi], low=[], high=[];
@@ -903,14 +941,22 @@ function generateClueRegions(targetCoords,capsIn){
     }
     if(!moved) break;
   }
-  for(var r3=0;r3<SIZE;r3++)for(var c3=0;c3<SIZE;c3++){
-    if(grid[r3][c3]===null){
-      var sd2=shuffle(dirs);
+  /* 万一未割り当てが残っても、割り当て済みの隣マスの色だけを写す。
+     既存の領域にくっつく形でしか増えないので色が離れることはない。
+     隣がまだ全部未割り当てのマスは次の周に回す（固定色で埋めない） */
+  var remaining=true;
+  while(remaining){
+    remaining=false;
+    for(var r3=0;r3<SIZE;r3++)for(var c3=0;c3<SIZE;c3++){
+      if(grid[r3][c3]!==null) continue;
+      var sd2=shuffle(dirs), filled=false;
       for(var d2=0;d2<sd2.length;d2++){
         var nr2=r3+sd2[d2][0], nc2=c3+sd2[d2][1];
-        if(nr2>=0&&nr2<SIZE&&nc2>=0&&nc2<SIZE&&grid[nr2][nc2]!==null){grid[r3][c3]=grid[nr2][nc2];break;}
+        if(nr2>=0&&nr2<SIZE&&nc2>=0&&nc2<SIZE&&grid[nr2][nc2]!==null){
+          grid[r3][c3]=grid[nr2][nc2]; filled=true; break;
+        }
       }
-      if(grid[r3][c3]===null) grid[r3][c3]="G";
+      if(!filled) remaining=true;
     }
   }
   return grid;
@@ -1167,6 +1213,30 @@ function connectedAfterRemovalFlat(flat,idx){
   }
   return cnt===total;
 }
+/* 各色が上下左右でつながった1つの領域になっているか（flat版／grid版）。
+   生成の各経路で採用条件に入れ、色が離れた盤面を出さないための確認 */
+function regionsConnectedFlat(flat){
+  var counts=[0,0,0,0,0,0,0,0], first=[-1,-1,-1,-1,-1,-1,-1,-1], i;
+  for(i=0;i<SIZE*SIZE;i++){ counts[flat[i]]++; if(first[flat[i]]<0) first[flat[i]]=i; }
+  for(var reg=0;reg<SIZE;reg++){
+    if(counts[reg]===0) return false;
+    var seen=new Uint8Array(SIZE*SIZE), stack=[first[reg]], cnt=0;
+    seen[first[reg]]=1;
+    while(stack.length){
+      var cur=stack.pop(); cnt++;
+      var r=Math.floor(cur/SIZE), c=cur%SIZE;
+      var nb=[r>0?cur-SIZE:-1,r<SIZE-1?cur+SIZE:-1,c>0?cur-1:-1,c<SIZE-1?cur+1:-1];
+      for(var d=0;d<4;d++){
+        var n=nb[d];
+        if(n<0||seen[n]||flat[n]!==reg) continue;
+        seen[n]=1; stack.push(n);
+      }
+    }
+    if(cnt!==counts[reg]) return false;
+  }
+  return true;
+}
+function regionsConnectedGrid(regGrid){ return regionsConnectedFlat(gridToFlat(regGrid)); }
 function flatSizes(flat){
   var sizes=[0,0,0,0,0,0,0,0];
   for(var i=0;i<SIZE*SIZE;i++) sizes[flat[i]]++;
@@ -1204,16 +1274,19 @@ function pickBoundaryMove(flat,solFlat,sizes,smallMax,biasProb){
   return null;
 }
 
-/* ふつう: 一意解の盤面が出るまで生成し直す（答えは必ず1通り） */
+/* ふつう: 一意解かつ各色がつながった盤面が出るまで生成し直す（答えは必ず1通り） */
 function generatePuzzleNormal(){
-  var last=null;
+  var last=null, lastConnected=null;
   for(var attempt=0;attempt<12000;attempt++){
     var gen=generateValidRadens();
     var regGrid=generateClueRegions(gen.targetCoords);
     last={sol:gen.sol,regGrid:regGrid};
-    if(countTotalSolutions(regGrid)===1) return last;
+    if(regionsConnectedGrid(regGrid)){
+      lastConnected=last;
+      if(countTotalSolutions(regGrid)===1) return last;
+    }
   }
-  return last;
+  return lastConnected||last;
 }
 
 /* ハード生成:
@@ -1233,7 +1306,7 @@ function softAnnealHard(deadline,caps,maxIter){
   var best=flat.slice(), bestEv=cur;
   var eligible=null, eligibleEv=null;
   function consider(ev){
-    if(ev.cnt===1&&ev.s.valid&&ev.s.initSingles===0&&ev.m.min>=3){
+    if(ev.cnt===1&&ev.s.valid&&ev.s.initSingles===0&&ev.m.min>=3&&regionsConnectedFlat(flat)){
       if(!eligibleEv||ev.score>eligibleEv.score){eligible=flat.slice();eligibleEv=ev;}
     }
   }
@@ -1268,7 +1341,7 @@ function polishHard(startFlat,sol,deadline,maxIter){
   var solFlat=solToFlat(sol);
   var sizes=flatSizes(flat);
   var cur=hardScoreFlat(flat);
-  if(!cur) return {flat:startFlat,ev:null};
+  if(!cur||!regionsConnectedFlat(flat)) return {flat:startFlat,ev:null};
   var best=flat.slice(), bestEv=cur, sinceBest=0, iter=0;
   var span=Math.max(1,deadline-nowMs());
   maxIter=maxIter||16000;
@@ -1309,7 +1382,7 @@ function seedAnnealHard(deadline){
     var ev0=hardScoreFlat(flat0);
     if(ev0){
       seedsFound++;
-      if(ev0.s.initSingles===0&&ev0.m.min>=2&&(!hardOkEv||ev0.score>hardOkEv.score)){
+      if(ev0.s.initSingles===0&&ev0.m.min>=2&&regionsConnectedFlat(flat0)&&(!hardOkEv||ev0.score>hardOkEv.score)){
         hardOk=flat0.slice(); hardOkEv=ev0; hardOkSol=gen.sol;
       }
       if(!seedEv||ev0.score>seedEv.score){seed={flat:flat0,sol:gen.sol};seedEv=ev0;}
@@ -1331,7 +1404,7 @@ function seedAnnealHard(deadline){
     flat[move.idx]=move.newReg;
     var ev=hardScoreFlat(flat);
     if(!ev){flat[move.idx]=old;sinceBest++;continue;}
-    if(ev.s.initSingles===0&&ev.m.min>=2&&(!hardOkEv||ev.score>hardOkEv.score)){
+    if(ev.s.initSingles===0&&ev.m.min>=2&&regionsConnectedFlat(flat)&&(!hardOkEv||ev.score>hardOkEv.score)){
       hardOk=flat.slice(); hardOkEv=ev; hardOkSol=seed.sol;
     }
     var frac=Math.max(0,(deadline-nowMs())/span);
@@ -1379,13 +1452,18 @@ function generatePuzzleHard(budgetMs){
   exploreUntil(deadline+Math.min(3000,budget*2));
   if(bestEligible) return {sol:bestSol,regGrid:flatToGrid(bestEligible)};
   var fb=seedAnnealHard(nowMs()+1200);
-  if(fb&&fb.ev&&countSolutionsFlat(fb.flat,2)===1)
+  if(fb&&fb.ev&&countSolutionsFlat(fb.flat,2)===1&&regionsConnectedFlat(fb.flat))
     return {sol:fb.sol,regGrid:flatToGrid(fb.flat)};
   return generatePuzzleNormal();
 }
 
 function generatePuzzle(difficulty,budgetMs){
-  return difficulty==="hard" ? generatePuzzleHard(budgetMs) : generatePuzzleNormal();
+  var p=difficulty==="hard" ? generatePuzzleHard(budgetMs) : generatePuzzleNormal();
+  /* 最終確認: どの経路でも色が離れた盤面は出さない。
+     万一離れていたら連結した盤面が出るまで作り直す（通常はここに来ない） */
+  for(var retry=0;retry<100&&!regionsConnectedGrid(p.regGrid);retry++)
+    p=generatePuzzleNormal();
+  return p;
 }
 function encodePuzzle(p){
   var region="", solution="";
@@ -1477,7 +1555,14 @@ function recordText(){
 }
 var hintKind="point", ghostOn=false;
 var lastSentHint=null;       // {r,c,kind} 取り消し用
-var hintMarks={};            // "r,c" -> {kind,until}
+var hintMarks={};            // "r,c" -> {kind,at,delay,preview,until,seq}
+var HINT_SHOW_MS=5000;       // ヒント表示の長さ（CSSの--hint-showと合わせる）
+var hintMarkSeq=0;
+function setHintMark(r,c,kind,delay,preview){
+  var at=nowMs();
+  hintMarks[r+","+c]={kind:kind,at:at,delay:delay||0,preview:!!preview,
+    until:at+(delay||0)+HINT_SHOW_MS,seq:++hintMarkSeq};
+}
 var cursorCell=null, cursorUntil=0;
 
 function emptyState(){var g=[];for(var i=0;i<SIZE;i++)g.push(Array(SIZE).fill(0));return g;}
@@ -2481,20 +2566,33 @@ function renderBoard(){
     cell.classList.toggle("hint-row",hintOn&&mark.kind==="row");
     cell.classList.toggle("hint-col",hintOn&&mark.kind==="col");
     cell.classList.toggle("hint-region",hintOn&&mark.kind==="region");
+    cell.classList.toggle("hint-preview",hintOn&&!!mark.preview);
     if(hintOn){
       cell.querySelector(".h-badge").textContent=
         mark.kind==="here"?"◎":mark.kind==="no"?"✕":
         mark.kind==="row"?"行":mark.kind==="col"?"列":
-        mark.kind==="region"?"色":"👉";
+        mark.kind==="region"?"色":"!";
+      if(cell.dataset.hintSeq!==String(mark.seq)){
+        cell.dataset.hintSeq=String(mark.seq);
+        cell.style.animationDelay=(mark.delay||0)+"ms";
+        if(!mark.preview){
+          /* 同じマスへの再ヒントでも、弾みと発光を最初から再生する */
+          cell.classList.remove("hint-on"); void cell.offsetWidth;
+          cell.classList.add("hint-on");
+        }
+      }
+    }else if(cell.dataset.hintSeq){
+      delete cell.dataset.hintSeq;
+      cell.style.animationDelay="";
     }
     cell.classList.toggle("cursor-here",
       !!cursorCell&&cursorUntil>t&&cursorCell.r===r&&cursorCell.c===c);
   }
 }
 function showHintMark(r,c,kind){
-  hintMarks[r+","+c]={kind:kind,until:nowMs()+6000};
+  setHintMark(r,c,kind,0,false);
   renderBoard();
-  setTimeout(renderBoard,6100);
+  setTimeout(renderBoard,HINT_SHOW_MS+120);
 }
 /* 範囲ヒント（行／列／色まるごと）と、なぞり複数マスの強調 */
 function hintCellsFor(kind,r,c,region){
@@ -2511,12 +2609,15 @@ function hintCellsFor(kind,r,c,region){
   return cells;
 }
 function applyHintCells(kind,cells){
-  var until=nowMs()+6000;
-  cells.forEach(function(cell){
-    hintMarks[cell[0]+","+cell[1]]={kind:kind,until:until};
+  /* マスごとに少しずつ遅らせて、波のように弾ませる */
+  var maxDelay=0;
+  cells.forEach(function(cell,i){
+    var delay=Math.min(i*40,480);
+    if(delay>maxDelay) maxDelay=delay;
+    setHintMark(cell[0],cell[1],kind,delay,false);
   });
   renderBoard();
-  setTimeout(renderBoard,6100);
+  setTimeout(renderBoard,HINT_SHOW_MS+maxDelay+120);
 }
 function clearHintCells(cells){
   cells.forEach(function(cell){ delete hintMarks[cell[0]+","+cell[1]]; });
@@ -2565,7 +2666,7 @@ function sendHint(kind,cells,r,c,region){
   (function(sent){
     setTimeout(function(){
       if(lastSentHint===sent){ lastSentHint=null; updateHintCancelBtn(); }
-    },6100);
+    },HINT_SHOW_MS+600);
   })(lastSentHint);
   toast(hintKindLabel(kind)+(cells.length>1?" "+cells.length+"マス":"")+
         " を送ったよ（もう一度同じ指定で取り消し）");
@@ -2577,8 +2678,8 @@ function addHintDragCell(r,c){
   hintDrag.cells[key]=true;
   hintDrag.list.push([r,c]);
   SE.dragNote(hintDrag.list.length-1,0.85);
-  /* なぞっている間、自分の画面でもプレビュー表示 */
-  hintMarks[key]={kind:hintDrag.kind,until:nowMs()+6000};
+  /* なぞっている間、自分の画面でもプレビュー表示（縁取りだけ・弾みなし） */
+  setHintMark(r,c,hintDrag.kind,0,true);
   renderBoard();
 }
 /* 行／列／色まるごと: なぞって範囲をずらせるよう、プレビューを差し替える */
@@ -2600,9 +2701,8 @@ function setHintRangePreview(r,c){
     SE.dragNote(hintDrag.soundStep||0,0.85);
     hintDrag.soundStep=(hintDrag.soundStep||0)+1;
   }
-  var until=nowMs()+6000;
   cells.forEach(function(cell){
-    hintMarks[cell[0]+","+cell[1]]={kind:hintDrag.kind,until:until};
+    setHintMark(cell[0],cell[1],hintDrag.kind,0,true);
   });
   renderBoard();
 }
@@ -2693,7 +2793,7 @@ function moveBoardInput(x,y){
       var from=lastDragCell||cell;
       lineCells(from,cell).forEach(function(p){ addHintDragCell(p.r,p.c); });
       /* ゆっくりなぞってもプレビューが途中で消えないよう期限を延ばす */
-      var until=nowMs()+6000;
+      var until=nowMs()+HINT_SHOW_MS;
       hintDrag.list.forEach(function(p){
         var m=hintMarks[p[0]+","+p[1]];
         if(m) m.until=until;
@@ -3074,6 +3174,8 @@ function updateConnUI(){
   $("hintKindSpacer").classList.toggle("hidden",!isHinter);
   $("solverTools").classList.toggle("hidden",
     !(app.screen==="game"&&!app.solo&&app.mode==="hint"&&app.myRole==="solver"));
+  $("soloTools").classList.toggle("hidden",
+    !(app.screen==="game"&&app.solo));
   var showStamp=app.screen==="game"&&!app.solo;
   $("stampCard").classList.toggle("hidden",!showStamp);
   $("stampSpacer").classList.toggle("hidden",!showStamp);
@@ -3220,6 +3322,28 @@ $("joinCodeInput").addEventListener("keydown",function(e){
   if(e.key==="Enter") $("joinRoomBtn").click();
 });
 $("soloBtn").addEventListener("click",startSolo);
+/* ひとり練習: ランダムな種類・数マスでヒント表示を試す */
+function runHintDisplayTest(){
+  if(!app.solo||app.screen!=="game"||!game.regionGrid) return;
+  var kinds=["point","here","no","row","col","region"];
+  var kind=kinds[Math.floor(Math.random()*kinds.length)];
+  var cells;
+  if(kind==="row"||kind==="col"||kind==="region"){
+    var r=Math.floor(Math.random()*SIZE), c=Math.floor(Math.random()*SIZE);
+    cells=hintCellsFor(kind,r,c,game.regionGrid[r][c]);
+  }else{
+    var all=[];
+    for(var i=0;i<SIZE;i++)for(var j=0;j<SIZE;j++) all.push([i,j]);
+    cells=shuffle(all).slice(0,4+Math.floor(Math.random()*4)); /* 4〜7マス */
+  }
+  applyHintCells(kind,cells);
+  SE.hintReceive();
+  toast(hintKindLabel(kind)+"（ヒント表示テスト）",true);
+}
+$("hintTestBtn").addEventListener("click",function(){
+  if(document.activeElement) document.activeElement.blur();
+  runHintDisplayTest();
+});
 $("cancelWaitBtn").addEventListener("click",leaveToLobby);
 $("backBtn").addEventListener("click",function(){
   if(app.screen==="lobby") return;
